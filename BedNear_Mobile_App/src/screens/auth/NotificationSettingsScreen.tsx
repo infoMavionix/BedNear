@@ -16,6 +16,10 @@ import { ArrowLeft, Bell, MessageCircle, MessageSquare, Smartphone } from "lucid
 import { api } from "../../services/api";
 import { RootStackParamList } from "../../navigation/AppNavigator";
 import { styles } from "./NotificationSettingsScreen.styles";
+import {
+  registerForPushNotifications,
+  deactivatePushNotifications,
+} from "../../services/pushNotificationService";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -26,11 +30,10 @@ type NotificationSettings = {
 };
 
 const DEFAULT_SETTINGS: NotificationSettings = {
-  whatsappEnabled: true,
-  smsEnabled: true,
+  whatsappEnabled: false,
+  smsEnabled: false,
   pushEnabled: true,
 };
-
 // Change this path if your backend uses a different route.
 const NOTIFICATION_SETTINGS_ENDPOINT = "/profile/notification-settings";
 
@@ -81,37 +84,98 @@ const NotificationSettingsScreen = () => {
     }, [loadSettings]),
   );
 
-  const updateSetting = async (key: keyof NotificationSettings, value: boolean) => {
-    if (savingKey) return;
+  
+const updateSetting = async (
+  key: keyof NotificationSettings,
+  value: boolean
+) => {
+  if (savingKey) return;
 
-    const previousValue = settings[key];
-    setSettings((current) => ({ ...current, [key]: value }));
-    setSavingKey(key);
+  const previousValue = settings[key];
 
-    try {
-      const response = await api.patch(NOTIFICATION_SETTINGS_ENDPOINT, {
-        [key]: value,
-      });
+  setSavingKey(key);
 
-      const data = response?.data?.settings ?? response?.data;
-      if (data && typeof data[key] === "boolean") {
-        setSettings((current) => ({ ...current, [key]: data[key] }));
+  try {
+    // Special handling for push notifications
+    if (key === "pushEnabled") {
+      if (value) {
+        // Request permission and register device token
+        await registerForPushNotifications();
+
+        // Save push preference after successful registration
+        await api.patch(NOTIFICATION_SETTINGS_ENDPOINT, {
+          pushEnabled: true,
+        });
+
+        setSettings((current) => ({
+          ...current,
+          pushEnabled: true,
+        }));
+
+        Alert.alert(
+          "Notifications enabled",
+          "You will receive BedNear alerts on this device."
+        );
+      } else {
+        // Deactivate registered device token
+        await deactivatePushNotifications();
+
+        // Update backend preference
+        await api.patch(NOTIFICATION_SETTINGS_ENDPOINT, {
+          pushEnabled: false,
+        });
+
+        setSettings((current) => ({
+          ...current,
+          pushEnabled: false,
+        }));
       }
-    } catch (error: any) {
-      setSettings((current) => ({ ...current, [key]: previousValue }));
-      console.error(
-        "[BedNear] Notification setting update failed:",
-        error?.response?.data || error?.message,
-      );
-      Alert.alert(
-        "Update failed",
-        error?.response?.data?.message ||
-          "Your preference could not be saved. Please try again.",
-      );
-    } finally {
-      setSavingKey(null);
+
+      return;
     }
-  };
+
+    // WhatsApp and SMS preference handling
+    setSettings((current) => ({
+      ...current,
+      [key]: value,
+    }));
+
+    const response = await api.patch(NOTIFICATION_SETTINGS_ENDPOINT, {
+      [key]: value,
+    });
+
+    const data = response?.data?.settings ?? response?.data;
+
+    if (data && typeof data[key] === "boolean") {
+      setSettings((current) => ({
+        ...current,
+        [key]: data[key],
+      }));
+    }
+  } catch (error: any) {
+    setSettings((current) => ({
+      ...current,
+      [key]: previousValue,
+    }));
+
+    console.error(
+      "[BedNear] Notification setting update failed:",
+      error?.response?.data || error?.message
+    );
+
+    Alert.alert(
+      key === "pushEnabled"
+        ? "Push notification update failed"
+        : "Update failed",
+      error?.message ||
+        error?.response?.data?.message ||
+        "Your preference could not be saved. Please try again."
+    );
+  } finally {
+    setSavingKey(null);
+  }
+};
+
 
   const SettingRow = ({
     icon,

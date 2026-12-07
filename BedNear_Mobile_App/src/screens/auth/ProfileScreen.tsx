@@ -46,6 +46,9 @@ import { RootStackParamList } from "../../navigation/AppNavigator";
 import { api } from "../../services/api";
 
 import { styles } from "./ProfileScreen.styles";
+import {
+  deactivatePushNotifications,
+} from "../../services/pushNotificationService";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -293,36 +296,48 @@ const ProfileScreen = () => {
     }
   };
 
-  const handleLogout = () => {
-    Alert.alert("Logout", "Are you sure you want to log out of BedNear?", [
+ 
+const handleLogout = () => {
+  Alert.alert(
+    "Logout",
+    "Are you sure you want to log out of BedNear?",
+    [
       {
         text: "Cancel",
-
         style: "cancel",
       },
-
       {
         text: "Logout",
-
         style: "destructive",
-
         onPress: async () => {
+          // First deactivate this device's FCM token.
           try {
-            await SecureStore.deleteItemAsync("bednear_access_token");
+            await deactivatePushNotifications();
+            console.log("[BedNear] FCM device deactivated");
+          } catch (pushError) {
+            // Continue logout even if the server is unavailable.
+            console.warn(
+              "[BedNear] FCM deactivation failed:",
+              pushError
+            );
+          }
+
+          try {
+            // Remove authentication token.
+            await SecureStore.deleteItemAsync(
+              "bednear_access_token"
+            );
 
             setUser(null);
-
             setIsLoggedIn(false);
-
             setIsEditing(false);
 
+            // Navigate to login.
             navigation.reset({
               index: 0,
-
               routes: [
                 {
                   name: "PhoneLogin",
-
                   params: undefined,
                 },
               ],
@@ -330,12 +345,17 @@ const ProfileScreen = () => {
           } catch (error) {
             console.error("[BedNear] Logout failed:", error);
 
-            Alert.alert("Error", "Unable to log out. Please try again.");
+            Alert.alert(
+              "Error",
+              "Unable to log out. Please try again."
+            );
           }
         },
       },
-    ]);
-  };
+    ]
+  );
+};
+
 
   const getInitial = () => {
     return user?.name?.trim()?.charAt(0)?.toUpperCase() || "U";

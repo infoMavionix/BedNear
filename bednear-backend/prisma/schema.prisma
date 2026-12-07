@@ -55,13 +55,10 @@ enum SubscriptionStatus {
   FAILED
 }
 
-
 enum BillingCycle {
   MONTHLY
   QUARTERLY
 }
-
-
 
 enum PaymentStatus {
   PENDING
@@ -70,7 +67,6 @@ enum PaymentStatus {
   REFUNDED
   CANCELLED
 }
-
 
 enum VerificationDocumentType {
   OWNER_IDENTITY
@@ -91,6 +87,19 @@ enum OwnerVerificationStatus {
   APPROVED
   REJECTED
   RESUBMISSION_REQUIRED
+}
+
+enum NotificationChannel {
+  PUSH
+  WHATSAPP
+  SMS
+  IN_APP
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
 }
 
 // ===============================
@@ -127,6 +136,11 @@ model User {
   favorites     Favorite[]
   subscriptions Subscription[]
   reviews       Review[]
+
+  notificationPreference NotificationPreference?
+  pushDevices            PushDevice[]
+  interests              UserInterest[]
+  notifications          Notification[]
 
   @@index([role])
   @@index([verificationStatus])
@@ -190,7 +204,7 @@ model Listing {
   favorites             Favorite[]
   verificationDocuments VerificationDocument[]
   reviews               Review[]
-  subscriptions Subscription[]
+  subscriptions         Subscription[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -370,24 +384,23 @@ model Favorite {
 // SUBSCRIPTIONS
 // ===============================
 
-
 model Subscription {
-  id           String             @id @default(cuid())
-  planCode     String             @default("STARTER")
+  id           String       @id @default(cuid())
+  planCode     String       @default("STARTER")
   planName     String
-  billingCycle BillingCycle       @default(MONTHLY)
+  billingCycle BillingCycle @default(MONTHLY)
 
   // Amount is stored in INR rupees.
-  amount       Int
-  currency     String             @default("INR")
+  amount   Int
+  currency String @default("INR")
 
-  status       SubscriptionStatus @default(PENDING)
+  status SubscriptionStatus @default(PENDING)
 
-  startsAt     DateTime?
-  expiresAt    DateTime?
+  startsAt  DateTime?
+  expiresAt DateTime?
 
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Owner relationship
   userId String
@@ -407,14 +420,14 @@ model Subscription {
 }
 
 model SubscriptionPlan {
-  id            String   @id @default(cuid())
-  code          String   @unique
-  name          String
-  description   String?
-  monthlyPrice  Int
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  description    String?
+  monthlyPrice   Int
   quarterlyPrice Int
-  features      String[] @default([])
-  isActive      Boolean  @default(true)
+  features       String[] @default([])
+  isActive       Boolean  @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -488,4 +501,72 @@ model PhoneOtpChallenge {
 
   @@index([phone, createdAt])
   @@index([expiresAt])
+}
+
+model NotificationPreference {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  whatsappEnabled Boolean   @default(false)
+  smsEnabled      Boolean   @default(false)
+  pushEnabled     Boolean   @default(true)
+  whatsappOptInAt DateTime?
+  smsOptInAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PushDevice {
+  id            String   @id @default(cuid())
+  userId        String
+  expoPushToken String?  @unique
+  fcmToken      String?  @unique
+  platform      String?
+  isActive      Boolean  @default(true)
+  lastSeenAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+}
+model UserInterest {
+  id        String   @id @default(cuid())
+  userId    String
+  locality  String
+  city      String   @default("Bengaluru")
+  minRent   Int?
+  maxRent   Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, city, locality])
+  @@index([userId])
+  @@index([city, locality])
+}
+
+model Notification {
+  id                String              @id @default(cuid())
+  userId            String
+  type              String
+  title             String
+  message           String
+  data              Json?
+  channel           NotificationChannel
+  status            NotificationStatus  @default(PENDING)
+  dedupeKey         String?             @unique
+  providerMessageId String?
+  errorMessage      String?
+  readAt            DateTime?
+  sentAt            DateTime?
+  createdAt         DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
 }

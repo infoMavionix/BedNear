@@ -22,6 +22,7 @@ import { prisma } from "./config/prisma";
 import { asyncHandler } from "./utils/async-handler";
 import { getStoredFilePath } from "./config/storage";
 import subscriptionRoutes from "./routes/subscription.routes";
+import notificationRoutes from "./routes/notification.routes";
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -61,6 +62,7 @@ app.use("/api/v1/enquiries", enquiryRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/subscriptions", subscriptionRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
 // --------------------------------------------------
 // Health check
 // --------------------------------------------------

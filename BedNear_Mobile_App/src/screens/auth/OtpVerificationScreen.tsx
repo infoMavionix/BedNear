@@ -30,6 +30,9 @@ import {
 
 import { api } from '../../services/api';
 import { saveToken } from '../../services/auth.service';
+import {
+  registerForPushNotifications,
+} from '../../services/pushNotificationService';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 
 type OtpRoute = RouteProp<RootStackParamList, 'OtpVerification'>;
@@ -182,7 +185,23 @@ export default function OtpVerificationScreen() {
       }
 
       // Save candidate token before navigation.
-      await saveToken(token);
+      // Save candidate authentication token first.
+await saveToken(token);
+
+// Register this Android device for native FCM notifications.
+// Push registration failure must not prevent login.
+try {
+  const fcmToken = await registerForPushNotifications();
+
+  if (fcmToken) {
+    console.log('[BedNear] FCM registration completed');
+  }
+} catch (pushError) {
+  console.warn(
+    '[BedNear] Push registration failed, but login will continue:',
+    pushError
+  );
+}
 
       // Return to selected PG and continue requested contact action.
       // Return to the selected PG and resume the pending action.

@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "BedNear",
@@ -13,11 +14,18 @@
     },
     "android": {
       "package": "com.bednear.app",
+      "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/adaptive-icon.png",
         "backgroundColor": "#5B21B6"
-      }
+      },
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "androidNavigationBar": {
       "backgroundColor": "#FFFFFF",
@@ -32,7 +40,16 @@
           "locationWhenInUsePermission": "Allow BedNear to access your location to show nearby PG accommodations."
         }
       ],
-      "expo-font"
-    ]
+      "expo-font",
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging"
+      
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "33b9655e-ebeb-4980-838c-dd7ddbab114a"
+      }
+    },
+    "owner": "mallikarjun09"
   }
 }

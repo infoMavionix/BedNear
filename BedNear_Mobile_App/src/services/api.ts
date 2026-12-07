@@ -13,6 +13,7 @@ export const api = axios.create({
     "Content-Type": "application/json",
   },
 });
+console.log('[BedNear] API BASE URL:', API_BASE_URL);
 
 // Attach authentication to protected API requests.
 api.interceptors.request.use(

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "872524453049",
+    "project_id": "bednear-98d61",
+    "storage_bucket": "bednear-98d61.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:872524453049:android:711f4d5cef92dadb69b768",
+        "android_client_info": {
+          "package_name": "com.bednear.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKoPBHezHXZq54uwLvURKz67-dmYQfW7o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
