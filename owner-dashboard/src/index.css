@@ -4487,3 +4487,106 @@ button, input, select, textarea {
     padding: 14px 20px;
   }
 }
+
+
+
+.video-manager-count {
+  margin: 16px 0;
+  color: #475569;
+  font-size: 14px;
+}
+
+.video-empty {
+  padding: 28px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  text-align: center;
+  color: #64748b;
+}
+
+.pg-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 18px;
+  margin: 20px 0;
+}
+
+.pg-video-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.pg-video-preview video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0f172a;
+  object-fit: contain;
+}
+
+.pg-video-info {
+  padding: 14px;
+}
+
+.pg-video-info h3 {
+  margin: 0 0 8px;
+}
+
+.pg-video-info p {
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.pg-video-info button {
+  margin-top: 10px;
+}
+
+.video-upload-area {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.video-upload-area label {
+  display: grid;
+  gap: 8px;
+}
+
+.video-upload-area input,
+.video-upload-area textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.video-progress {
+  display: grid;
+  gap: 8px;
+}
+
+.video-progress progress {
+  width: 100%;
+}
+
+.video-success {
+  color: #15803d;
+}
+
+.video-limit-message {
+  color: #64748b;
+  margin-top: 18px;
+}
+
+@media (max-width: 600px) {
+  .pg-video-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .video-upload-area {
+    padding: 14px;
+  }
+}

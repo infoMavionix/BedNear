@@ -21,6 +21,16 @@ export interface ListingRoom {
   beds: ListingBed[];
 }
 
+export interface ListingVideo {
+  id: string;
+  title?: string | null;
+  description?: string | null;
+  videoUrl: string;
+  thumbnailUrl?: string | null;
+  duration?: number | null;
+  sortOrder: number;
+}
+
 export interface Listing {
   id: string;
   name: string;
@@ -47,6 +57,7 @@ export interface Listing {
   published?: boolean;
   drivingRoute?: RouteInfo;
   walkingRoute?: RouteInfo;
+  videos?: ListingVideo[];
 }
 
 export type SharingOption =

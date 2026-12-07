@@ -89,17 +89,34 @@ function mapPublicListing(listing: any, req: Request) {
     url: `${req.protocol}://${req.get("host")}/api/v1/public/listings/${listing.id}/images/${image.id}/file`,
   }));
 
+  const videos = (listing.videos ?? []).map((video: any) => ({
+    id: video.id,
+    title: video.title,
+    description: video.description,
+    videoUrl: video.videoUrl,
+    thumbnailUrl: video.thumbnailUrl,
+    duration: video.duration,
+    sortOrder: video.sortOrder,
+  }));
+
   const amenities = (listing.amenities ?? [])
     .map((item: any) => item.amenity?.name)
-    .filter((name: any): name is string => typeof name === "string" && name.trim().length > 0);
+    .filter(
+      (name: any): name is string =>
+        typeof name === "string" && name.trim().length > 0
+    );
 
-  const { images, ...listingData } = listing;
+  const { images, videos: listingVideos, ...listingData } = listing;
 
   return {
     ...listingData,
     photos,
+    videos,
     amenities,
-    image: photos.find((photo: any) => photo.isCover)?.url ?? photos[0]?.url ?? null,
+    image:
+      photos.find((photo: any) => photo.isCover)?.url ??
+      photos[0]?.url ??
+      null,
   };
 }
 
@@ -203,6 +220,24 @@ app.get(
             sortOrder: "asc",
           },
         },
+        // Active PG tour videos only
+videos: {
+  where: {
+    isActive: true,
+  },
+  select: {
+    id: true,
+    title: true,
+    description: true,
+    videoUrl: true,
+    thumbnailUrl: true,
+    duration: true,
+    sortOrder: true,
+  },
+  orderBy: {
+    sortOrder: "asc",
+  },
+},
 
         // PG amenities
         amenities: {
@@ -351,6 +386,24 @@ app.get(
           },
         },
 
+        // Active PG tour videos only
+videos: {
+  where: {
+    isActive: true,
+  },
+  select: {
+    id: true,
+    title: true,
+    description: true,
+    videoUrl: true,
+    thumbnailUrl: true,
+    duration: true,
+    sortOrder: true,
+  },
+  orderBy: {
+    sortOrder: "asc",
+  },
+},
         amenities: {
           include: {
             amenity: {

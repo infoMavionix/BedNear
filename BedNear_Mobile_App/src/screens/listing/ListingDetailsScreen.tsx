@@ -37,6 +37,7 @@ import AppButton from '../../components/AppButton';
 import LoadingView from '../../components/LoadingView';
 import EmptyState from '../../components/EmptyState';
 import InterestedSuccessModal from '../../components/InterestedSuccessModal';
+import ListingVideoCarousel from '../../components/ListingVideoCarousel';
 import { styles } from './ListingDetailsScreen.styles';
 
 type ListingRoute = RouteProp<RootStackParamList, 'ListingDetails'>;
@@ -546,6 +547,9 @@ export default function ListingDetailsScreen() {
                 'Contact the owner to learn more about this accommodation.'}
             </Text>
           </View>
+
+          {/* PG TOUR VIDEOS */}
+          <ListingVideoCarousel videos={item.videos ?? []} />
 
           {/* AMENITIES */}
           <View style={extra.sectionHeadingRow}>

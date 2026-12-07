@@ -26,6 +26,13 @@ import {
   getOwnerListingDocument,
 } from "../controllers/listingUpload.controller";
 
+import {
+  signListingVideoUpload,
+  completeListingVideoUpload,
+  getOwnerListingVideos,
+  deleteListingVideo,
+} from "../controllers/listingVideo.controller";
+
 const router = Router();
 
 // All listing operations require an authenticated,
@@ -70,5 +77,11 @@ router.delete("/:id", deleteListing);
 
 // Get individual listing
 router.get("/:id", getListingById);
+
+// PG tour video management
+router.post("/:id/videos/sign", signListingVideoUpload);
+router.post("/:id/videos/complete", completeListingVideoUpload);
+router.get("/:id/videos", getOwnerListingVideos);
+router.delete("/:id/videos/:videoId", deleteListingVideo);
 
 export default router;

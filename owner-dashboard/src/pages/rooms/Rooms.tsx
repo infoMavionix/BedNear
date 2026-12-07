@@ -2,7 +2,7 @@
 import type { FormEvent } from "react";
 import {
   Plus, Search, BedDouble, Building2, Users, DoorOpen,
-  Pencil, X, CheckCircle2, Clock3, RefreshCw, ChevronDown, ChevronUp
+  Pencil, X, CheckCircle2, RefreshCw, ChevronDown, ChevronUp
 } from "lucide-react";
 import { api } from "../../services/api";
 
@@ -125,7 +125,7 @@ export default function Rooms() {
   const totalBeds = roomViews.reduce((sum, room) => sum + room.beds.length, 0);
   const availableBeds = roomViews.reduce((sum, room) => sum + room.available, 0);
   const occupiedBeds = roomViews.reduce((sum, room) => sum + room.occupied, 0);
-  const reservedBeds = roomViews.reduce((sum, room) => sum + room.reserved, 0);
+  
 
   function resetForm() {
     setName(""); setListingId(properties[0]?.id ?? ""); setType("SHARED");

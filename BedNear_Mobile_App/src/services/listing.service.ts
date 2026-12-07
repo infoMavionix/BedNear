@@ -1,3 +1,4 @@
+
 import { api } from './api';
 import { USE_DEMO_DATA } from '../constants/config';
 import { demoListings } from './demo-data';
@@ -6,6 +7,7 @@ import {
   ListingFilters,
   ListingRoom,
   ListingBed,
+  ListingVideo,
 } from '../types/listing';
 
 const DEFAULT_IMAGE =
@@ -25,10 +27,34 @@ type RawListing = {
     lat?: string | number;
     lng?: string | number;
   };
-  photos?: Array<string | { id?: string; url?: string; uri?: string; isCover?: boolean; sortOrder?: number }>;
-  images?: Array<{ id?: string; url?: string; isCover?: boolean; sortOrder?: number }>;
+  videos?: Array<{
+    id?: string;
+    title?: string | null;
+    description?: string | null;
+    videoUrl?: string;
+    thumbnailUrl?: string | null;
+    duration?: number | null;
+    sortOrder?: number;
+  }>;
+  photos?: Array<
+    string | {
+      id?: string;
+      url?: string;
+      uri?: string;
+      isCover?: boolean;
+      sortOrder?: number;
+    }
+  >;
+  images?: Array<{
+    id?: string;
+    url?: string;
+    isCover?: boolean;
+    sortOrder?: number;
+  }>;
   rooms?: any[];
-  amenities?: Array<string | { name?: string; amenity?: { name?: string } }>;
+  amenities?: Array<
+    string | { name?: string; amenity?: { name?: string } }
+  >;
   status?: string;
   genderPolicy?: string;
   monthlyRent?: number | string | null;
@@ -36,8 +62,12 @@ type RawListing = {
 };
 
 function parseCoordinate(value: unknown): number | undefined {
-  if (value === null || value === undefined || value === '') return undefined;
+  if (value === null || value === undefined || value === '') {
+    return undefined;
+  }
+
   const number = Number(value);
+
   return Number.isFinite(number) ? number : undefined;
 }
 
@@ -52,12 +82,15 @@ function normalizePhotos(item: RawListing): string[] {
     if (Boolean(a?.isCover) !== Boolean(b?.isCover)) {
       return a?.isCover ? -1 : 1;
     }
+
     return Number(a?.sortOrder ?? 0) - Number(b?.sortOrder ?? 0);
   });
 
   const photos = sortedPhotos
     .map((photo: any) =>
-      typeof photo === 'string' ? photo : photo?.url ?? photo?.uri
+      typeof photo === 'string'
+        ? photo
+        : photo?.url ?? photo?.uri
     )
     .filter(
       (url: unknown): url is string =>
@@ -65,6 +98,7 @@ function normalizePhotos(item: RawListing): string[] {
     );
 
   const cover = item.image ?? item.coverImage;
+
   if (typeof cover === 'string' && cover.trim()) {
     return [cover, ...photos.filter(url => url !== cover)];
   }
@@ -72,12 +106,46 @@ function normalizePhotos(item: RawListing): string[] {
   return photos.length > 0 ? photos : [DEFAULT_IMAGE];
 }
 
+function normalizeVideos(item: RawListing): ListingVideo[] {
+  if (!Array.isArray(item.videos)) {
+    return [];
+  }
+
+  return item.videos
+    .filter(
+      video =>
+        typeof video.videoUrl === 'string' &&
+        video.videoUrl.trim().length > 0
+    )
+    .sort(
+      (a, b) =>
+        Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0)
+    )
+    .map((video, index) => ({
+      id: String(video.id ?? `video-${index + 1}`),
+      title: video.title ?? 'PG Tour Video',
+      description: video.description ?? '',
+      videoUrl: video.videoUrl!,
+      thumbnailUrl: video.thumbnailUrl ?? null,
+      duration:
+        video.duration == null
+          ? null
+          : Number(video.duration),
+      sortOrder: Number(video.sortOrder ?? index),
+    }));
+}
+
 function normalizeAmenities(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
 
   return raw
     .map((amenity: any) => {
-      if (typeof amenity === 'string') return amenity;
+      if (typeof amenity === 'string') {
+        return amenity;
+      }
+
       return amenity?.name ?? amenity?.amenity?.name ?? '';
     })
     .filter(
@@ -89,11 +157,19 @@ function normalizeAmenities(raw: unknown): string[] {
 function normalizeRoom(room: any, index: number): ListingRoom {
   const beds: ListingBed[] = Array.isArray(room?.beds)
     ? room.beds.map((bed: any, bedIndex: number) => ({
-        id: String(bed?.id ?? `${room?.id ?? index}-bed-${bedIndex}`),
-        bedNumber: String(bed?.bedNumber ?? `Bed ${bedIndex + 1}`),
-        status: String(bed?.status ?? 'AVAILABLE').toUpperCase(),
+        id: String(
+          bed?.id ?? `${room?.id ?? index}-bed-${bedIndex}`
+        ),
+        bedNumber: String(
+          bed?.bedNumber ?? `Bed ${bedIndex + 1}`
+        ),
+        status: String(
+          bed?.status ?? 'AVAILABLE'
+        ).toUpperCase(),
         monthlyRent:
-          bed?.monthlyRent == null ? null : Number(bed.monthlyRent),
+          bed?.monthlyRent == null
+            ? null
+            : Number(bed.monthlyRent),
       }))
     : [];
 
@@ -111,13 +187,28 @@ function normalizeSharing(value: unknown): string {
   const raw = String(value ?? 'Shared').trim();
   const normalized = raw.toLowerCase().replace(/[_-]/g, ' ');
 
-  if (normalized === 'single' || normalized === 'private') return 'Single';
+  if (
+    normalized === 'single' ||
+    normalized === 'private'
+  ) {
+    return 'Single';
+  }
 
-  const numeric = normalized.match(/^([2-6])(?:\s*sharing|\s*share)?$/);
-  if (numeric) return `${numeric[1]} Sharing`;
+  const numeric = normalized.match(
+    /^([2-6])(?:\s*sharing|\s*share)?$/
+  );
 
-  const wordNumeric = normalized.match(/^([2-6])\s*(?:person|bed|occupancy)/);
-  if (wordNumeric) return `${wordNumeric[1]} Sharing`;
+  if (numeric) {
+    return `${numeric[1]} Sharing`;
+  }
+
+  const wordNumeric = normalized.match(
+    /^([2-6])\s*(?:person|bed|occupancy)/
+  );
+
+  if (wordNumeric) {
+    return `${wordNumeric[1]} Sharing`;
+  }
 
   return raw;
 }
@@ -126,47 +217,81 @@ function normalizeAccommodation(value: unknown): string {
   const raw = String(value ?? 'PG').trim();
   const normalized = raw.toLowerCase().replace(/[_-]/g, ' ');
 
-  if (normalized.includes('co living') || normalized === 'coliving') {
+  if (
+    normalized.includes('co living') ||
+    normalized === 'coliving'
+  ) {
     return 'Co-living';
   }
-  if (normalized === 'pg' || normalized.includes('paying guest')) return 'PG';
+
+  if (
+    normalized === 'pg' ||
+    normalized.includes('paying guest')
+  ) {
+    return 'PG';
+  }
+
   return raw;
 }
 
 function normalizeListing(item: RawListing): Listing {
   const photos = normalizePhotos(item);
+  const videos = normalizeVideos(item);
+
   const rooms = Array.isArray(item.rooms)
     ? item.rooms.map(normalizeRoom)
     : [];
 
   const latitude = parseCoordinate(
-    item.latitude ?? item.lat ?? item.location?.latitude ?? item.location?.lat
+    item.latitude ??
+      item.lat ??
+      item.location?.latitude ??
+      item.location?.lat
   );
+
   const longitude = parseCoordinate(
-    item.longitude ?? item.lng ?? item.location?.longitude ?? item.location?.lng
+    item.longitude ??
+      item.lng ??
+      item.location?.longitude ??
+      item.location?.lng
   );
 
   const availableBeds = rooms.length
     ? rooms.reduce(
         (total, room) =>
           total +
-          room.beds.filter(bed => bed.status === 'AVAILABLE').length,
+          room.beds.filter(
+            bed => bed.status === 'AVAILABLE'
+          ).length,
         0
       )
-    : Number(item.availableBeds ?? item.vacantBeds ?? item.availableBedCount ?? 0);
+    : Number(
+        item.availableBeds ??
+          item.vacantBeds ??
+          item.availableBedCount ??
+          0
+      );
 
   const totalBeds = rooms.length
-    ? rooms.reduce((total, room) => total + room.capacity, 0)
+    ? rooms.reduce(
+        (total, room) => total + room.capacity,
+        0
+      )
     : Number(item.totalBeds ?? item.bedCount ?? 0);
 
   const result: Listing = {
     id: String(item.id ?? item._id ?? ''),
     name: item.name ?? item.title ?? 'PG accommodation',
-    locality: item.locality ?? item.area ?? item.city ?? 'Bengaluru',
+    locality:
+      item.locality ?? item.area ?? item.city ?? 'Bengaluru',
     address: item.address ?? item.fullAddress ?? '',
     rent: Number(item.rent ?? item.monthlyRent ?? 0),
-    deposit: Number(item.deposit ?? item.securityDeposit ?? 0),
-    sharing: normalizeSharing(item.sharing ?? item.sharingType ?? 'Shared'),
+    deposit: Number(
+      item.deposit ?? item.securityDeposit ?? 0
+    ),
+    sharing: normalizeSharing(
+      item.sharing ?? item.sharingType ?? 'Shared'
+    ),
     gender:
       item.gender ??
       item.genderPreference ??
@@ -178,32 +303,52 @@ function normalizeListing(item: RawListing): Listing {
     availableBeds,
     totalBeds,
     availabilityConfirmedAt:
-      item.availabilityConfirmedAt ?? item.lastAvailabilityConfirmedAt ?? null,
+      item.availabilityConfirmedAt ??
+      item.lastAvailabilityConfirmedAt ??
+      null,
     amenities: normalizeAmenities(item.amenities),
     description: item.description ?? '',
     image: photos[0],
     photos,
+    videos,
     rooms,
-    rating: item.rating != null ? Number(item.rating) : undefined,
+    rating:
+      item.rating != null
+        ? Number(item.rating)
+        : undefined,
     phone: item.phone ?? item.owner?.phone,
     whatsapp: item.whatsapp ?? item.owner?.whatsapp,
-    published: item.published ?? item.status === 'PUBLISHED',
+    published:
+      item.published ?? item.status === 'PUBLISHED',
   };
 
-  if (latitude !== undefined && latitude >= -90 && latitude <= 90) {
+  if (
+    latitude !== undefined &&
+    latitude >= -90 &&
+    latitude <= 90
+  ) {
     result.latitude = latitude;
   }
-  if (longitude !== undefined && longitude >= -180 && longitude <= 180) {
+
+  if (
+    longitude !== undefined &&
+    longitude >= -180 &&
+    longitude <= 180
+  ) {
     result.longitude = longitude;
   }
 
   return result;
 }
 
-export async function getListings(filters: ListingFilters = {}): Promise<Listing[]> {
+export async function getListings(
+  filters: ListingFilters = {}
+): Promise<Listing[]> {
   if (USE_DEMO_DATA) {
     return filterListings(
-      demoListings.map(item => normalizeListing(item as RawListing)),
+      demoListings.map(item =>
+        normalizeListing(item as RawListing)
+      ),
       filters
     );
   }
@@ -225,16 +370,31 @@ export async function getListings(filters: ListingFilters = {}): Promise<Listing
       [];
 
   if (!Array.isArray(rows)) {
-    throw new Error('The listings API returned an unexpected response.');
+    throw new Error(
+      'The listings API returned an unexpected response.'
+    );
   }
 
-  return filterListings(rows.map(normalizeListing), filters);
+  return filterListings(
+    rows.map(normalizeListing),
+    filters
+  );
 }
 
-export async function getListing(id: string): Promise<Listing> {
+export async function getListing(
+  id: string
+): Promise<Listing> {
   if (USE_DEMO_DATA) {
-    const listing = demoListings.find(item => String(item.id) === String(id));
-    if (!listing) throw new Error('This PG listing could not be found.');
+    const listing = demoListings.find(
+      item => String(item.id) === String(id)
+    );
+
+    if (!listing) {
+      throw new Error(
+        'This PG listing could not be found.'
+      );
+    }
+
     return normalizeListing(listing as RawListing);
   }
 
@@ -251,25 +411,41 @@ export async function getListing(id: string): Promise<Listing> {
     data;
 
   if (!rawListing?.id) {
-    throw new Error('The API did not return the requested PG listing.');
+    throw new Error(
+      'The API did not return the requested PG listing.'
+    );
   }
 
   return normalizeListing(rawListing);
 }
 
-function filterListings(listings: Listing[], filters: ListingFilters): Listing[] {
+function filterListings(
+  listings: Listing[],
+  filters: ListingFilters
+): Listing[] {
   return listings.filter(item => {
-    if (item.published === false) return false;
-    if (item.availableBeds <= 0) return false;
+    if (item.published === false) {
+      return false;
+    }
+
+    if (item.availableBeds <= 0) {
+      return false;
+    }
 
     if (
       filters.locality?.trim() &&
       !`${item.locality} ${item.name} ${item.address}`
         .toLowerCase()
         .includes(filters.locality.trim().toLowerCase())
-    ) return false;
+    ) {
+      return false;
+    }
 
-    if (filters.maxRent && filters.maxRent > 0 && item.rent > filters.maxRent) {
+    if (
+      filters.maxRent &&
+      filters.maxRent > 0 &&
+      item.rent > filters.maxRent
+    ) {
       return false;
     }
 
@@ -277,54 +453,98 @@ function filterListings(listings: Listing[], filters: ListingFilters): Listing[]
       filters.sharing &&
       filters.sharing !== 'Any' &&
       !matchesSharing(item.sharing, filters.sharing)
-    ) return false;
+    ) {
+      return false;
+    }
 
     if (
       filters.gender &&
       filters.gender !== 'Any' &&
       item.gender !== 'Any' &&
-      item.gender.toLowerCase() !== filters.gender.toLowerCase()
-    ) return false;
+      item.gender.toLowerCase() !==
+        filters.gender.toLowerCase()
+    ) {
+      return false;
+    }
 
     if (
       filters.accommodationType &&
       filters.accommodationType !== 'Any' &&
       (item.accommodationType ?? 'PG').toLowerCase() !==
         filters.accommodationType.toLowerCase()
-    ) return false;
-
-    const amenities = item.amenities.map(a => a.toLowerCase()).join(' ');
-
-    if (filters.food === 'Veg' && !/\bveg(?:etarian)?\b/.test(amenities)) {
+    ) {
       return false;
     }
+
+    const amenities = item.amenities
+      .map(a => a.toLowerCase())
+      .join(' ');
+
+    if (
+      filters.food === 'Veg' &&
+      !/\bveg(?:etarian)?\b/.test(amenities)
+    ) {
+      return false;
+    }
+
     if (
       filters.food === 'Non-veg' &&
       !/(non[\s-]?veg|nonvegetarian)/.test(amenities)
-    ) return false;
+    ) {
+      return false;
+    }
+
     if (
       filters.food === 'No food' &&
-      /(food included|meals included|food provided|meals provided)/.test(amenities)
-    ) return false;
-    if (filters.ac && !amenities.includes('ac')) return false;
-    if (filters.wifi && !/wi[\s-]?fi/.test(amenities)) return false;
+      /(food included|meals included|food provided|meals provided)/.test(
+        amenities
+      )
+    ) {
+      return false;
+    }
+
+    if (filters.ac && !amenities.includes('ac')) {
+      return false;
+    }
+
+    if (
+      filters.wifi &&
+      !/wi[\s-]?fi/.test(amenities)
+    ) {
+      return false;
+    }
 
     return true;
   });
 }
 
-function matchesSharing(actual: string, requested: string): boolean {
+function matchesSharing(
+  actual: string,
+  requested: string
+): boolean {
   const actualNormalized = actual.toLowerCase().trim();
   const requestedNormalized = requested.toLowerCase().trim();
 
   if (requestedNormalized === 'single') {
-    return actualNormalized === 'single' || actualNormalized === 'private';
+    return (
+      actualNormalized === 'single' ||
+      actualNormalized === 'private'
+    );
   }
-  if (requestedNormalized === 'co-living') return false;
 
-  const requestedMatch = requestedNormalized.match(/^([2-6])\s*sharing$/);
+  if (requestedNormalized === 'co-living') {
+    return false;
+  }
+
+  const requestedMatch = requestedNormalized.match(
+    /^([2-6])\s*sharing$/
+  );
+
   if (requestedMatch) {
-    return actualNormalized === `${requestedMatch[1]} sharing`;
+    return (
+      actualNormalized ===
+      `${requestedMatch[1]} sharing`
+    );
   }
 
   return actualNormalized.includes(requestedNormalized);

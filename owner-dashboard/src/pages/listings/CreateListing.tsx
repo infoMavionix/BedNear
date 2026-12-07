@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../services/api";
+import PGVideoManager from "../../pages/listings/PGVideoManager";
 
 const schema = z
   .object({
@@ -73,6 +74,7 @@ type RoomRecord = {
 
 type ListingRecord = {
   id: string;
+  status?: string;
   name?: string;
   category?: string;
   genderPolicy?: string;
@@ -114,6 +116,7 @@ export default function CreateListing() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isEditMode = Boolean(id);
+  const [listingStatus, setListingStatus] = useState<string>("");
 
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
   const [photos, setPhotos] = useState<File[]>([]);
@@ -205,7 +208,9 @@ export default function CreateListing() {
 
         if (cancelled) return;
 
-        setHasMultipleRooms(rooms.length > 1);
+setListingStatus(String(listing.status ?? "DRAFT").toUpperCase());
+
+setHasMultipleRooms(rooms.length > 1);
 
         reset({
           title: listing.name ?? "",
@@ -1231,6 +1236,12 @@ export default function CreateListing() {
               listing owner and authorized BedNear administrators.
             </div>
           </section>
+         {isEditMode && id && (
+  <PGVideoManager
+    listingId={id}
+    listingStatus={listingStatus}
+  />
+)}
 
           {/* FORM FOOTER */}
           <div className="form-footer">

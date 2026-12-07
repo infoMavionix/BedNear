@@ -3,6 +3,7 @@ import axios from "axios";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Building2, MapPin, IndianRupee, BedDouble, Pencil, Trash2, CheckCircle2, XCircle, DoorOpen } from "lucide-react";
 import { api } from "../../services/api";
+import PGVideoManager from "../../pages/listings/PGVideoManager";
 
 type Bed = { id: string; bedNumber?: string; status?: string; monthlyRent?: number | null };
 type Room = { id: string; name?: string; roomType?: string; capacity?: number; monthlyRent?: number | null; beds?: Bed[] };
@@ -115,6 +116,10 @@ export default function ListingDetails() {
           })}
         </div>}
       </section>
+            <PGVideoManager
+        listingId={listing.id}
+        listingStatus={listing.status}
+      />
       <div className="form-footer"><p>Need to change property information or vacancy? Use Edit PG.</p><div className="form-actions"><Link to="/listings" className="cancel-button">Back to My PGs</Link><button type="button" className="primary-button" onClick={() => navigate(`/listings/${listing.id}/edit`)}><Pencil size={16} /> Edit PG</button></div></div>
     </div>
   );

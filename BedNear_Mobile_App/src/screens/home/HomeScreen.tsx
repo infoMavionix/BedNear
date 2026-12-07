@@ -6,6 +6,8 @@ import {
   ScrollView,
   Text,
   View,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 
 import * as Location from 'expo-location';
@@ -14,6 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useListingRoutes } from '../../hooks/useListingRoutes';
 
 import {
   UserRound,
@@ -28,7 +31,6 @@ import {
   Home,
 } from 'lucide-react-native';
 
-import { colors } from '../../constants/theme';
 import { getListings } from '../../services/listing.service';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 
@@ -43,6 +45,8 @@ import { styles } from './HomeScreen.styles';
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
 type LocationStatus = 'loading' | 'ready' | 'denied' | 'error';
+
+const PAGE_SIZE = 4;
 
 const QUICK_CATEGORIES = [
   {
@@ -83,19 +87,68 @@ export default function HomeScreen() {
   const [locationStatus, setLocationStatus] =
     React.useState<LocationStatus>('loading');
 
+  // Number of PG cards currently displayed.
+  const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
+ 
+
+  // Prevent multiple load-more calls while the list is rendering.
+  const loadingMoreRef = React.useRef(false);
+
   const listings = useQuery({
     queryKey: ['home-listings'],
     queryFn: () => getListings(),
     retry: 1,
   });
 
+  // Get all available PGs. Do not limit the list to four.
   const featured = React.useMemo(() => {
-    const available = (listings.data ?? []).filter(
+    return (listings.data ?? []).filter(
       item => item.availableBeds > 0
     );
-
-    return available.slice(0, 4);
   }, [listings.data]);
+
+  // Only display the number of PGs currently requested.
+  const visibleListings = React.useMemo(() => {
+    return featured.slice(0, visibleCount);
+  }, [featured, visibleCount]);
+
+  const hasMoreListings = visibleCount < featured.length;
+ const { listingsWithRoutes } = useListingRoutes(visibleListings);
+  // Load the next four PGs when the user approaches the bottom.
+  const handleHomeScroll = React.useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { layoutMeasurement, contentOffset, contentSize } =
+        event.nativeEvent;
+
+      const isNearBottom =
+        layoutMeasurement.height + contentOffset.y >=
+        contentSize.height - 500;
+
+      if (
+        isNearBottom &&
+        hasMoreListings &&
+        !loadingMoreRef.current
+      ) {
+        loadingMoreRef.current = true;
+
+        setVisibleCount(current =>
+          Math.min(current + PAGE_SIZE, featured.length)
+        );
+      }
+    },
+    [hasMoreListings, featured.length]
+  );
+
+  // Allow another batch after the newly added cards change content height.
+  const handleContentSizeChange = React.useCallback(() => {
+    loadingMoreRef.current = false;
+  }, []);
+
+  // Reset the visible count if the available listing data changes.
+  React.useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    loadingMoreRef.current = false;
+  }, [featured]);
 
   const fetchCurrentLocation = React.useCallback(async () => {
     setLocationStatus('loading');
@@ -242,6 +295,9 @@ export default function HomeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onScroll={handleHomeScroll}
+        onContentSizeChange={handleContentSizeChange}
+        scrollEventThrottle={300}
       >
         {/* HEADER */}
         <View style={styles.header}>
@@ -296,10 +352,7 @@ export default function HomeScreen() {
                 </Text>
               </View>
 
-              <RefreshCw
-                size={15}
-                color="#E87832"
-              />
+              <RefreshCw size={15} color="#E87832" />
             </Pressable>
           </View>
         </View>
@@ -407,10 +460,7 @@ export default function HomeScreen() {
                     </Text>
                   </View>
 
-                  <ArrowRight
-                    size={16}
-                    color="#E87832"
-                  />
+                  <ArrowRight size={16} color="#E87832" />
                 </Pressable>
               );
             })}
@@ -433,8 +483,6 @@ export default function HomeScreen() {
               before contacting the owner.
             </Text>
           </View>
-
-          {/* <View style={styles.trustAccent} /> */}
         </View>
 
         {/* POPULAR STAYS */}
@@ -461,17 +509,50 @@ export default function HomeScreen() {
               message="Try searching another locality or check again later."
             />
           ) : (
-            featured.map(item => (
-              <ListingCard
-                key={item.id}
-                listing={item}
-                onPress={() =>
-                  navigation.navigate('ListingDetails', {
-                    listingId: item.id,
-                  })
-                }
-              />
-            ))
+            <>
+              {listingsWithRoutes.map(item => (
+                <ListingCard
+                  key={item.id}
+                  listing={item}
+                  onPress={() =>
+                    navigation.navigate('ListingDetails', {
+                      listingId: item.id,
+                    })
+                  }
+                />
+              ))}
+
+              {hasMoreListings && (
+                <View
+                  style={{
+                    paddingVertical: 18,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: '#6330AB',
+                      fontWeight: '600',
+                    }}
+                  >
+                    Scroll to load more PGs...
+                  </Text>
+                </View>
+              )}
+
+              {!hasMoreListings && featured.length > PAGE_SIZE && (
+                <View
+                  style={{
+                    paddingVertical: 18,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: '#777' }}>
+                    You have explored all available PGs.
+                  </Text>
+                </View>
+              )}
+            </>
           )}
         </View>
 

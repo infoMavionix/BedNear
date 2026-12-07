@@ -3,10 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
-
 }
 
 // ===============================
@@ -199,6 +198,7 @@ model Listing {
 
   rooms                 Room[]
   images                ListingImage[]
+  videos                ListingVideo[]
   amenities             ListingAmenity[]
   enquiries             Enquiry[]
   favorites             Favorite[]
@@ -277,6 +277,35 @@ model ListingImage {
   createdAt DateTime @default(now())
 
   @@index([listingId, sortOrder])
+}
+
+// ===============================
+// LISTING VIDEOS
+// ===============================
+
+model ListingVideo {
+  id          String  @id @default(cuid())
+  title       String?
+  description String?
+
+  // Cloudinary asset information
+  publicId     String  @unique
+  videoUrl     String
+  thumbnailUrl String?
+  format       String?
+  fileSize     Int?
+  duration     Float?
+
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+
+  listingId String
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([listingId, isActive, sortOrder])
 }
 
 // ===============================
@@ -532,6 +561,7 @@ model PushDevice {
 
   @@index([userId, isActive])
 }
+
 model UserInterest {
   id        String   @id @default(cuid())
   userId    String

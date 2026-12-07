@@ -15,11 +15,27 @@ export const styles = StyleSheet.create({
   imageWrap: {
     height: 185,
     backgroundColor: colors.primaryLight,
+    position: 'relative',
+    overflow: 'hidden',
   },
 
   image: {
     width: '100%',
     height: '100%',
+  },
+
+  imagePlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.primaryLight,
+  },
+
+  imagePlaceholderText: {
+    fontSize: 12,
+    color: colors.muted,
+    fontWeight: '600',
   },
 
   heart: {
@@ -44,10 +60,37 @@ export const styles = StyleSheet.create({
     padding: 15,
   },
 
+  // PG name and PG tour button
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+
   name: {
+    flex: 1,
     fontSize: 18,
     fontWeight: '800',
     color: colors.text,
+  },
+
+  videoTourButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: '#6330AB',
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 18,
+  },
+
+  videoTourText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
 
   locationRow: {
@@ -63,7 +106,6 @@ export const styles = StyleSheet.create({
     color: colors.muted,
   },
 
-  // Route distance and estimated travel time
   routeRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,5 +1,72 @@
 import { api } from "./api";
 
+
+export interface ListingVideo {
+  id: string;
+  title: string | null;
+  description: string | null;
+  videoUrl: string;
+  thumbnailUrl: string | null;
+  duration: number | null;
+  sortOrder: number;
+  createdAt?: string;
+}
+
+export interface VideoUploadSignature {
+  cloudName: string;
+  apiKey: string;
+  timestamp: number;
+  publicId: string;
+  signature: string;
+  resourceType: "video";
+  uploadUrl: string;
+}
+
+export const listingVideoService = {
+  async getAll(listingId: string) {
+    const response = await api.get<{
+      videos: ListingVideo[];
+      count: number;
+      maximumAllowed: number;
+    }>(`/listings/${listingId}/videos`);
+
+    return response.data;
+  },
+
+  async getUploadSignature(listingId: string) {
+    const response = await api.post<VideoUploadSignature>(
+      `/listings/${listingId}/videos/sign`
+    );
+
+    return response.data;
+  },
+
+  async completeUpload(
+    listingId: string,
+    data: {
+      publicId: string;
+      title: string;
+      description: string;
+    }
+  ) {
+    const response = await api.post(
+      `/listings/${listingId}/videos/complete`,
+      data
+    );
+
+    return response.data;
+  },
+
+  async delete(listingId: string, videoId: string) {
+    const response = await api.delete(
+      `/listings/${listingId}/videos/${videoId}`
+    );
+
+    return response.data;
+  },
+};
+
+
 export type ListingStatus =
   | "DRAFT"
   | "PENDING"
