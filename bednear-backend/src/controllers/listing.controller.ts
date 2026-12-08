@@ -9,7 +9,6 @@ type AuthenticatedRequest = Request & {
   userId?: string;
 };
 
-
 const listingInput = z.object({
   name: z.string().trim().min(2),
   category: z.string().default("PG"),
@@ -36,7 +35,6 @@ const listingInputWithCoordinates = listingInput.refine(
 );
 
 // UPDATE: Make fields optional BEFORE applying coordinate validation.
-// If neither coordinate is supplied, ordinary PG updates are allowed.
 const listingUpdateSchema = listingInput.partial().refine(
   (data) => {
     const latitudeProvided = data.latitude !== undefined;
@@ -57,7 +55,6 @@ const listingUpdateSchema = listingInput.partial().refine(
     path: ["longitude"],
   }
 );
-
 
 function getOwnerId(req: Request): string | undefined {
   return (req as AuthenticatedRequest).userId;
@@ -142,34 +139,126 @@ function amenitySlug(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
+/**
+ * Optimized amenity saving:
+ * 1. Remove existing links for this listing.
+ * 2. Deduplicate amenity names by slug.
+ * 3. Bulk-create missing canonical amenities.
+ * 4. Fetch the matching amenities.
+ * 5. Bulk-create listing-amenity relationships.
+ *
+ * All operations remain inside the caller's transaction.
+ */
 async function saveListingAmenities(
   tx: Prisma.TransactionClient,
   listingId: string,
   names: string[]
 ) {
-  await tx.listingAmenity.deleteMany({ where: { listingId } });
+  await tx.listingAmenity.deleteMany({
+    where: { listingId },
+  });
+
+  // Normalize and deduplicate by slug.
+  const amenityEntries = new Map<
+    string,
+    { name: string; slug: string }
+  >();
 
   for (const name of names) {
     const slug = amenitySlug(name);
-    if (!slug) continue;
 
-    // Reuse the canonical amenity if it already exists by name.
-    const existingByName = await tx.amenity.findUnique({
-      where: { name },
-      select: { id: true },
+    if (!slug || amenityEntries.has(slug)) {
+      continue;
+    }
+
+    amenityEntries.set(slug, {
+      name,
+      slug,
     });
+  }
 
-    const amenity = existingByName
-      ? existingByName
-      : await tx.amenity.upsert({
-          where: { slug },
-          create: { name, slug },
-          update: {},
-          select: { id: true },
-        });
+  const entries = Array.from(amenityEntries.values());
 
-    await tx.listingAmenity.create({
-      data: { listingId, amenityId: amenity.id },
+  if (entries.length === 0) {
+    return;
+  }
+
+  // Bulk-create amenities.
+  // Existing unique names/slugs are skipped.
+  await tx.amenity.createMany({
+    data: entries,
+    skipDuplicates: true,
+  });
+
+  const namesToFind = entries.map((entry) => entry.name);
+  const slugsToFind = entries.map((entry) => entry.slug);
+
+  // Fetch all matching canonical amenities in one query.
+  const existingAmenities = await tx.amenity.findMany({
+    where: {
+      OR: [
+        { name: { in: namesToFind } },
+        { slug: { in: slugsToFind } },
+      ],
+    },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+    },
+  });
+
+  const amenitiesByName = new Map(
+    existingAmenities.map((amenity) => [
+      amenity.name,
+      amenity,
+    ])
+  );
+
+  const amenitiesBySlug = new Map(
+    existingAmenities.map((amenity) => [
+      amenity.slug,
+      amenity,
+    ])
+  );
+
+  // Build listing-amenity links.
+  const links: {
+    listingId: string;
+    amenityId: string;
+  }[] = [];
+
+  const linkedAmenityIds = new Set<string>();
+
+  for (const entry of entries) {
+    // Prefer exact name match, then reuse an existing slug.
+    const amenity =
+      amenitiesByName.get(entry.name) ??
+      amenitiesBySlug.get(entry.slug);
+
+    if (!amenity) {
+      throw new Error(
+        `Failed to find or create amenity: ${entry.name}`
+      );
+    }
+
+    if (linkedAmenityIds.has(amenity.id)) {
+      continue;
+    }
+
+    linkedAmenityIds.add(amenity.id);
+
+    links.push({
+      listingId,
+      amenityId: amenity.id,
+    });
+  }
+
+  // Create all relationships in one database operation.
+  if (links.length > 0) {
+    await tx.listingAmenity.createMany({
+      data: links,
+      skipDuplicates: true,
     });
   }
 }
@@ -188,28 +277,44 @@ export const createListing = asyncHandler(async (req, res) => {
   const data = listingInputWithCoordinates.parse(req.body);
   const amenityNames = normalizeAmenityNames(req.body?.amenities);
 
-  const listing = await prisma.$transaction(async (tx) => {
-    const created = await tx.listing.create({
-      data: {
-        ...data,
-        ownerId,
-        status: "DRAFT",
-      },
-    });
+  const listing = await prisma.$transaction(
+    async (tx) => {
+      const created = await tx.listing.create({
+        data: {
+          ...data,
+          ownerId,
+          status: "DRAFT",
+        },
+      });
 
-    await saveListingAmenities(tx, created.id, amenityNames);
+      await saveListingAmenities(
+        tx,
+        created.id,
+        amenityNames
+      );
 
-    return tx.listing.findUniqueOrThrow({
-      where: { id: created.id },
-      include: {
-        amenities: {
-          include: {
-            amenity: { select: { id: true, name: true, slug: true } },
+      return tx.listing.findUniqueOrThrow({
+        where: { id: created.id },
+        include: {
+          amenities: {
+            include: {
+              amenity: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                },
+              },
+            },
           },
         },
-      },
-    });
-  });
+      });
+    },
+    {
+      maxWait: 10000,
+      timeout: 30000,
+    }
+  );
 
   return res.status(201).json({ listing });
 });
@@ -275,7 +380,12 @@ export const updateListing = asyncHandler(async (req, res) => {
 
   const id = z.string().min(1).parse(req.params.id);
   const data = listingUpdateSchema.parse(req.body);
-  const amenitiesProvided = Object.prototype.hasOwnProperty.call(req.body ?? {}, "amenities");
+
+  const amenitiesProvided = Object.prototype.hasOwnProperty.call(
+    req.body ?? {},
+    "amenities"
+  );
+
   const amenityNames = amenitiesProvided
     ? normalizeAmenityNames(req.body.amenities)
     : undefined;
@@ -294,27 +404,43 @@ export const updateListing = asyncHandler(async (req, res) => {
     });
   }
 
-  const listing = await prisma.$transaction(async (tx) => {
-    await tx.listing.update({
-      where: { id: existing.id },
-      data: data as Prisma.ListingUpdateInput,
-    });
+  const listing = await prisma.$transaction(
+    async (tx) => {
+      await tx.listing.update({
+        where: { id: existing.id },
+        data: data as Prisma.ListingUpdateInput,
+      });
 
-    if (amenityNames !== undefined) {
-      await saveListingAmenities(tx, existing.id, amenityNames);
-    }
+      if (amenityNames !== undefined) {
+        await saveListingAmenities(
+          tx,
+          existing.id,
+          amenityNames
+        );
+      }
 
-    return tx.listing.findUniqueOrThrow({
-      where: { id: existing.id },
-      include: {
-        amenities: {
-          include: {
-            amenity: { select: { id: true, name: true, slug: true } },
+      return tx.listing.findUniqueOrThrow({
+        where: { id: existing.id },
+        include: {
+          amenities: {
+            include: {
+              amenity: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                },
+              },
+            },
           },
         },
-      },
-    });
-  });
+      });
+    },
+    {
+      maxWait: 10000,
+      timeout: 30000,
+    }
+  );
 
   return res.json({ listing });
 });
@@ -384,15 +510,17 @@ export const submitListingForReview = asyncHandler(
     const identityStatus = latestByType.get("OWNER_IDENTITY");
 
     const hasIdentityDocument =
-      identityStatus !== undefined && identityStatus !== "REJECTED";
+      identityStatus !== undefined &&
+      identityStatus !== "REJECTED";
 
-    const hasPropertyDocument =
-      ["PROPERTY_OWNERSHIP", "AUTHORIZATION_LETTER"].some(
-        (type) => {
-          const status = latestByType.get(type);
-          return status !== undefined && status !== "REJECTED";
-        }
-      );
+    const hasPropertyDocument = [
+      "PROPERTY_OWNERSHIP",
+      "AUTHORIZATION_LETTER",
+    ].some((type) => {
+      const status = latestByType.get(type);
+
+      return status !== undefined && status !== "REJECTED";
+    });
 
     if (!hasIdentityDocument) {
       return res.status(400).json({

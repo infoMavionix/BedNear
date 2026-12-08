@@ -35,15 +35,55 @@ if (!process.env.JWT_SECRET) {
 // Middleware
 // --------------------------------------------------
 
-app.use(
-  cors({
-    origin: (
-      process.env.CLIENT_ORIGIN || "http://localhost:5173"
-    )
-      .split(",")
-      .map((origin) => origin.trim()),
-  })
-);
+// app.use(
+//   cors({
+//     origin: (
+//       process.env.CLIENT_ORIGIN || "http://localhost:5173"
+//     )
+//       .split(",")
+//       .map((origin) => origin.trim()),
+//   })
+// );
+
+const allowedOrigins = (
+  process.env.CLIENT_ORIGINS ||
+  process.env.CLIENT_ORIGIN ||
+  "http://localhost:5173" ||
+  "https://bed-near-8fn2.vercel.app/"
+)
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
+const corsOptions: cors.CorsOptions = {
+  origin: (origin, callback) => {
+    // Allow server-to-server requests and approved frontend origins
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    console.warn("Blocked CORS origin:", origin);
+    return callback(null, false);
+  },
+
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+  ],
+
+  credentials: true,
+
+  optionsSuccessStatus: 204,
+};
+
+// Apply CORS before all API routes.
+// This middleware also handles OPTIONS preflight requests.
+app.use(cors(corsOptions));
+
+console.log("Allowed CORS origins:", allowedOrigins);
+
 
 app.use(express.json({ limit: "1mb" }));
 

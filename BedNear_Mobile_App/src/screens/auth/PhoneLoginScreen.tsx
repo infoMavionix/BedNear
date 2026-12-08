@@ -31,6 +31,7 @@ import { StatusBar } from 'expo-status-bar';
 import { api } from '../../services/api';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { useRoute, RouteProp } from '@react-navigation/native';
+import { useFavouriteStore } from '../../store/favourite.store';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 type LoginRoute = RouteProp<RootStackParamList, 'PhoneLogin'>;
@@ -71,8 +72,17 @@ const listingId = route.params?.listingId;
     ? Math.min(Math.max(height * 0.19, 125), 165)
     : Math.min(Math.max(height * 0.39, 300), 390);
 
-  function skipLogin() {
+  async function skipLogin() {
+    if (loading) return;
+
     Keyboard.dismiss();
+
+    // Restore locally saved guest favourites before opening the app.
+    try {
+      await useFavouriteStore.getState().initialize();
+    } catch (error) {
+      console.warn('Unable to initialize guest favourites:', error);
+    }
 
     navigation.reset({
       index: 0,
