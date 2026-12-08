@@ -34,6 +34,7 @@ import {
   registerForPushNotifications,
 } from '../../services/pushNotificationService';
 import { RootStackParamList } from '../../navigation/AppNavigator';
+import { useFavouriteStore } from '../../store/favourite.store';
 
 type OtpRoute = RouteProp<RootStackParamList, 'OtpVerification'>;
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -184,11 +185,21 @@ export default function OtpVerificationScreen() {
         );
       }
 
-      // Save candidate token before navigation.
-      // Save candidate authentication token first.
-await saveToken(token);
+      // Save the candidate authentication token before making authenticated requests.
+      await saveToken(token);
 
-// Register this Android device for native FCM notifications.
+      // Load this account's saved PGs from the backend and merge guest favourites.
+      // A favourites API failure must not block an otherwise successful login.
+      try {
+        await useFavouriteStore.getState().initialize();
+      } catch (favouriteError) {
+        console.warn(
+          '[BedNear] Could not initialize account favourites after login:',
+          favouriteError
+        );
+      }
+
+      // Register this Android device for native FCM notifications.
 // Push registration failure must not prevent login.
 try {
   const fcmToken = await registerForPushNotifications();

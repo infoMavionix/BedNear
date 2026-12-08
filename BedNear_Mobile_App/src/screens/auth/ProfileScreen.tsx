@@ -44,6 +44,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../navigation/AppNavigator";
 
 import { api } from "../../services/api";
+import { useFavouriteStore } from "../../store/favourite.store";
 
 import { styles } from "./ProfileScreen.styles";
 import {
@@ -157,6 +158,9 @@ const ProfileScreen = () => {
       const token = await SecureStore.getItemAsync("bednear_access_token");
 
       if (!token) {
+        // Restore device-only favourites for guest users.
+        await useFavouriteStore.getState().initialize();
+
         setUser(null);
 
         setIsLoggedIn(false);
@@ -164,6 +168,17 @@ const ProfileScreen = () => {
         setIsEditing(false);
 
         return;
+      }
+
+      // Restore this account's favourites when an existing session is opened.
+      // Do not let a favourites sync failure prevent profile loading.
+      try {
+        await useFavouriteStore.getState().initialize();
+      } catch (favouriteError) {
+        console.warn(
+          "[BedNear] Favourite initialization failed:",
+          favouriteError,
+        );
       }
 
       const response = await api.get("/profile");
@@ -185,6 +200,8 @@ const ProfileScreen = () => {
       );
 
       if (error?.response?.status === 401) {
+        useFavouriteStore.getState().clearAuthenticated();
+
         await SecureStore.deleteItemAsync("bednear_access_token");
 
         setUser(null);
@@ -323,6 +340,9 @@ const handleLogout = () => {
           }
 
           try {
+            // Clear account-specific favourites while retaining guest favourites.
+            useFavouriteStore.getState().clearAuthenticated();
+
             // Remove authentication token.
             await SecureStore.deleteItemAsync(
               "bednear_access_token"
@@ -745,7 +765,7 @@ const handleLogout = () => {
                     last
                   />
                 </View>
-
+              
                 {/* LOGOUT */}
                 <Pressable
                   style={({ pressed }) => [

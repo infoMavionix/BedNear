@@ -5,6 +5,7 @@ export const APP_NAME = "BedNear";
 export const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   "http://192.168.1.4:8080/api/v1"
+  
 ).replace(/\/+$/, "");
 
 // Live backend should be used by default.
