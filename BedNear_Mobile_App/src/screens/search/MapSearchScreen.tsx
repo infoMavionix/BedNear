@@ -319,6 +319,7 @@ export default function MapSearchScreen() {
   function showListing(item: Listing) {
     navigation.navigate('ListingDetails', {
       listingId: item.id,
+      
     });
   }
 

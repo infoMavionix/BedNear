@@ -67,6 +67,7 @@ export type RootStackParamList = {
     pendingAction?: ListingAction;
     preferredVisitAt?: string;
     contactType?: ContactType;
+     isSaved?: boolean;
   };
 
   //content

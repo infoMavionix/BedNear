@@ -517,6 +517,7 @@ export default function HomeScreen() {
                   onPress={() =>
                     navigation.navigate('ListingDetails', {
                       listingId: item.id,
+                      
                     })
                   }
                 />

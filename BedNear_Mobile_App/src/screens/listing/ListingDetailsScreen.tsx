@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import {
   Alert,
   Dimensions,
@@ -12,10 +12,10 @@ import {
   View,
   StyleSheet,
   Keyboard,
-} from 'react-native';
-
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+} from "react-native";
+import { useFavouriteStore } from "../../store/favourite.store";
+import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
+import { useQuery } from "@tanstack/react-query";
 import {
   Heart,
   MapPin,
@@ -23,48 +23,51 @@ import {
   Share2,
   CalendarDays,
   X,
-} from 'lucide-react-native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import * as SecureStore from 'expo-secure-store';
+} from "lucide-react-native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import * as SecureStore from "expo-secure-store";
 
-import { api } from '../../services/api';
-import { getListing } from '../../services/listing.service';
-import { RootStackParamList } from '../../navigation/AppNavigator';
-import { colors } from '../../constants/theme';
-import { formatCurrency, formatDate } from '../../utils/formatters';
-import AvailabilityBadge from '../../components/AvailabilityBadge';
-import AppButton from '../../components/AppButton';
-import LoadingView from '../../components/LoadingView';
-import EmptyState from '../../components/EmptyState';
-import InterestedSuccessModal from '../../components/InterestedSuccessModal';
-import ListingVideoCarousel from '../../components/ListingVideoCarousel';
-import { styles } from './ListingDetailsScreen.styles';
+import { api } from "../../services/api";
+import { getListing } from "../../services/listing.service";
+import { RootStackParamList } from "../../navigation/AppNavigator";
+import { colors } from "../../constants/theme";
+import { formatCurrency, formatDate } from "../../utils/formatters";
+import AvailabilityBadge from "../../components/AvailabilityBadge";
+import AppButton from "../../components/AppButton";
+import LoadingView from "../../components/LoadingView";
+import EmptyState from "../../components/EmptyState";
+import InterestedSuccessModal from "../../components/InterestedSuccessModal";
+import ListingVideoCarousel from "../../components/ListingVideoCarousel";
+import { styles } from "./ListingDetailsScreen.styles";
 
-type ListingRoute = RouteProp<RootStackParamList, 'ListingDetails'>;
+type ListingRoute = RouteProp<RootStackParamList, "ListingDetails">;
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
-type ContactType = 'phone' | 'whatsapp';
+type ContactType = "phone" | "whatsapp";
 
-type ListingAction = 'INTERESTED' | 'CALL' | 'WHATSAPP' | 'VISIT';
+type ListingAction = "INTERESTED" | "CALL" | "WHATSAPP" | "VISIT";
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
+const SCREEN_WIDTH = Dimensions.get("window").width;
 
 export default function ListingDetailsScreen() {
   const route = useRoute<ListingRoute>();
   const navigation = useNavigation<Navigation>();
 
-  const [saved, setSaved] = React.useState(false);
+  // const [saved, setSaved] = React.useState(false);
+  const saved = useFavouriteStore((state) => state.has(route.params.listingId));
+
+  const toggleFavourite = useFavouriteStore((state) => state.toggle);
   const [activePhotoIndex, setActivePhotoIndex] = React.useState(0);
 
   const [visitModalVisible, setVisitModalVisible] = React.useState(false);
-  const [visitDate, setVisitDate] = React.useState('');
-  const [visitTime, setVisitTime] = React.useState('');
+  const [visitDate, setVisitDate] = React.useState("");
+  const [visitTime, setVisitTime] = React.useState("");
   const [actionLoading, setActionLoading] = React.useState(false);
   const [interestedModalVisible, setInterestedModalVisible] =
     React.useState(false);
 
   const query = useQuery({
-    queryKey: ['listing', route.params.listingId],
+    queryKey: ["listing", route.params.listingId],
     queryFn: () => getListing(route.params.listingId),
     retry: 1,
   });
@@ -73,7 +76,7 @@ export default function ListingDetailsScreen() {
 
   const photos = React.useMemo(() => {
     const valid = (item?.photos ?? []).filter(
-      photo => typeof photo === 'string' && photo.trim().length > 0,
+      (photo) => typeof photo === "string" && photo.trim().length > 0,
     );
 
     if (valid.length) return valid;
@@ -97,32 +100,29 @@ export default function ListingDetailsScreen() {
 
       const phone = response.data?.contact?.phone;
 
-      if (typeof phone !== 'string' || !phone.trim()) {
+      if (typeof phone !== "string" || !phone.trim()) {
         Alert.alert(
-          'Contact unavailable',
-          'The PG owner has not provided a valid phone number.',
+          "Contact unavailable",
+          "The PG owner has not provided a valid phone number.",
         );
         return;
       }
 
-      let url = '';
+      let url = "";
 
-      if (contactType === 'phone') {
+      if (contactType === "phone") {
         url = `tel:${phone.trim()}`;
       } else {
-        let whatsappNumber = phone.replace(/\D/g, '');
+        let whatsappNumber = phone.replace(/\D/g, "");
 
         if (whatsappNumber.length === 10) {
           whatsappNumber = `91${whatsappNumber}`;
         }
 
-        if (
-          whatsappNumber.length < 11 ||
-          whatsappNumber.length > 15
-        ) {
+        if (whatsappNumber.length < 11 || whatsappNumber.length > 15) {
           Alert.alert(
-            'Invalid phone number',
-            'The owner phone number is not in a valid international format.',
+            "Invalid phone number",
+            "The owner phone number is not in a valid international format.",
           );
           return;
         }
@@ -134,8 +134,8 @@ export default function ListingDetailsScreen() {
 
       if (!supported) {
         Alert.alert(
-          'Unable to open contact',
-          'No suitable application is available on this device.',
+          "Unable to open contact",
+          "No suitable application is available on this device.",
         );
         return;
       }
@@ -143,9 +143,9 @@ export default function ListingDetailsScreen() {
       await Linking.openURL(url);
     } catch (error: any) {
       Alert.alert(
-        'Unable to contact owner',
+        "Unable to contact owner",
         error?.response?.data?.message ??
-          'Unable to retrieve the owner contact details. Please try again.',
+          "Unable to retrieve the owner contact details. Please try again.",
       );
     }
   };
@@ -161,12 +161,10 @@ export default function ListingDetailsScreen() {
     if (!item) return;
 
     try {
-      const token = await SecureStore.getItemAsync(
-        'bednear_access_token',
-      );
+      const token = await SecureStore.getItemAsync("bednear_access_token");
 
       if (!token) {
-        navigation.navigate('PhoneLogin', {
+        navigation.navigate("PhoneLogin", {
           listingId: item.id,
           pendingAction: action,
           preferredVisitAt,
@@ -177,39 +175,39 @@ export default function ListingDetailsScreen() {
 
       setActionLoading(true);
 
-      await api.post('/enquiries/action', {
+      await api.post("/enquiries/action", {
         listingId: item.id,
         action,
         ...(preferredVisitAt ? { preferredVisitAt } : {}),
       });
 
-      if (action === 'INTERESTED') {
+      if (action === "INTERESTED") {
         setInterestedModalVisible(true);
       }
 
-      if (action === 'VISIT') {
+      if (action === "VISIT") {
         setVisitModalVisible(false);
-        setVisitDate('');
-        setVisitTime('');
+        setVisitDate("");
+        setVisitTime("");
 
         Alert.alert(
-          'Visit request submitted',
-          'Your preferred visit date and time have been shared with the PG owner.',
+          "Visit request submitted",
+          "Your preferred visit date and time have been shared with the PG owner.",
         );
       }
 
-      if (action === 'CALL') {
-        await openOwnerContact('phone');
+      if (action === "CALL") {
+        await openOwnerContact("phone");
       }
 
-      if (action === 'WHATSAPP') {
-        await openOwnerContact('whatsapp');
+      if (action === "WHATSAPP") {
+        await openOwnerContact("whatsapp");
       }
     } catch (error: any) {
       Alert.alert(
-        'Unable to continue',
+        "Unable to continue",
         error?.response?.data?.message ??
-          'Something went wrong. Please try again.',
+          "Something went wrong. Please try again.",
       );
     } finally {
       setActionLoading(false);
@@ -234,17 +232,14 @@ export default function ListingDetailsScreen() {
     });
 
     if (pendingAction) {
-      void submitListingAction(
-        pendingAction,
-        preferredVisitAt,
-      );
+      void submitListingAction(pendingAction, preferredVisitAt);
       return;
     }
 
     // Backward compatibility with the previous contactType flow.
     if (contactType) {
       const action: ListingAction =
-        contactType === 'phone' ? 'CALL' : 'WHATSAPP';
+        contactType === "phone" ? "CALL" : "WHATSAPP";
 
       void submitListingAction(action);
     }
@@ -256,13 +251,11 @@ export default function ListingDetailsScreen() {
     route.params.listingId,
   ]);
 
-  const openDirections = async (
-    mode: 'driving' | 'walking',
-  ) => {
+  const openDirections = async (mode: "driving" | "walking") => {
     if (item?.latitude == null || item.longitude == null) {
       Alert.alert(
-        'Location unavailable',
-        'The owner has not added the PG coordinates yet.',
+        "Location unavailable",
+        "The owner has not added the PG coordinates yet.",
       );
       return;
     }
@@ -270,23 +263,19 @@ export default function ListingDetailsScreen() {
     const destination = `${item.latitude},${item.longitude}`;
 
     const url =
-      'https://www.google.com/maps/dir/?api=1' +
+      "https://www.google.com/maps/dir/?api=1" +
       `&destination=${encodeURIComponent(destination)}` +
       `&travelmode=${mode}`;
 
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert(
-        'Unable to open directions',
-        'Please try again.',
-      );
+      Alert.alert("Unable to open directions", "Please try again.");
     }
   };
 
   const openContact = async (kind: ContactType) => {
-    const action: ListingAction =
-      kind === 'phone' ? 'CALL' : 'WHATSAPP';
+    const action: ListingAction = kind === "phone" ? "CALL" : "WHATSAPP";
 
     await submitListingAction(action);
   };
@@ -296,8 +285,8 @@ export default function ListingDetailsScreen() {
 
     if (!visitDate.trim() || !visitTime.trim()) {
       Alert.alert(
-        'Missing details',
-        'Please enter your preferred visit date and time.',
+        "Missing details",
+        "Please enter your preferred visit date and time.",
       );
       return;
     }
@@ -309,31 +298,28 @@ export default function ListingDetailsScreen() {
 
     if (Number.isNaN(dateTime.getTime())) {
       Alert.alert(
-        'Invalid date or time',
-        'Please enter a valid date and time.',
+        "Invalid date or time",
+        "Please enter a valid date and time.",
       );
       return;
     }
 
     if (dateTime.getTime() <= Date.now()) {
       Alert.alert(
-        'Invalid visit time',
-        'Please select a future date and time.',
+        "Invalid visit time",
+        "Please select a future date and time.",
       );
       return;
     }
 
-    void submitListingAction(
-      'VISIT',
-      dateTime.toISOString(),
-    );
+    void submitListingAction("VISIT", dateTime.toISOString());
   };
 
   const shareListing = () => {
     Alert.alert(
-      'Share PG',
-      'A public listing link and native share action can be connected in a future update.',
-      [{ text: 'OK' }],
+      "Share PG",
+      "A public listing link and native share action can be connected in a future update.",
+      [{ text: "OK" }],
     );
   };
 
@@ -352,17 +338,14 @@ export default function ListingDetailsScreen() {
     );
   }
 
-  const accommodationType = item.accommodationType ?? 'PG';
+  const accommodationType = item.accommodationType ?? "PG";
   const amenities = item.amenities ?? [];
 
   return (
     <>
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={[
-          styles.content,
-          extra.scrollContent,
-        ]}
+        contentContainerStyle={[styles.content, extra.scrollContent]}
         showsVerticalScrollIndicator={false}
       >
         {/* PROPERTY PHOTO GALLERY */}
@@ -373,10 +356,9 @@ export default function ListingDetailsScreen() {
               pagingEnabled
               nestedScrollEnabled
               showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={event => {
+              onMomentumScrollEnd={(event) => {
                 const index = Math.round(
-                  event.nativeEvent.contentOffset.x /
-                    SCREEN_WIDTH,
+                  event.nativeEvent.contentOffset.x / SCREEN_WIDTH,
                 );
 
                 setActivePhotoIndex(index);
@@ -386,14 +368,9 @@ export default function ListingDetailsScreen() {
                 <Image
                   key={`${photo}-${index}`}
                   source={{ uri: photo }}
-                  style={[
-                    styles.heroImage,
-                    { width: SCREEN_WIDTH },
-                  ]}
+                  style={[styles.heroImage, { width: SCREEN_WIDTH }]}
                   resizeMode="cover"
-                  accessibilityLabel={`${item.name} photo ${
-                    index + 1
-                  }`}
+                  accessibilityLabel={`${item.name} photo ${index + 1}`}
                 />
               ))}
             </ScrollView>
@@ -416,17 +393,15 @@ export default function ListingDetailsScreen() {
           {/* SAVE AND SHARE */}
           <View style={extra.topActions}>
             <Pressable
-              onPress={() => setSaved(current => !current)}
+              onPress={() => toggleFavourite(route.params.listingId)}
               accessibilityRole="button"
-              accessibilityLabel={
-                saved ? 'Unsave PG' : 'Save PG'
-              }
+              accessibilityLabel={saved ? "Unsave PG" : "Save PG"}
               style={extra.roundAction}
             >
               <Heart
                 size={22}
-                color={saved ? '#F97316' : colors.primary}
-                fill={saved ? '#F97316' : 'transparent'}
+                color={saved ? "#F97316" : colors.primary}
+                fill={saved ? "#F97316" : "transparent"}
               />
             </Pressable>
 
@@ -436,10 +411,7 @@ export default function ListingDetailsScreen() {
               accessibilityLabel="Share listing"
               style={extra.roundAction}
             >
-              <Share2
-                size={21}
-                color={colors.primary}
-              />
+              <Share2 size={21} color={colors.primary} />
             </Pressable>
           </View>
         </View>
@@ -450,9 +422,7 @@ export default function ListingDetailsScreen() {
             <Text style={styles.name}>{item.name}</Text>
 
             <View style={extra.typeBadge}>
-              <Text style={extra.typeText}>
-                {accommodationType}
-              </Text>
+              <Text style={extra.typeText}>{accommodationType}</Text>
             </View>
           </View>
 
@@ -461,8 +431,7 @@ export default function ListingDetailsScreen() {
             <MapPin size={17} color={colors.primary} />
 
             <Text style={styles.location}>
-              {item.address ||
-                `${item.locality}, Bengaluru`}
+              {item.address || `${item.locality}, Bengaluru`}
             </Text>
           </View>
 
@@ -472,18 +441,14 @@ export default function ListingDetailsScreen() {
               <AppButton
                 title="Drive"
                 variant="outline"
-                onPress={() =>
-                  void openDirections('driving')
-                }
+                onPress={() => void openDirections("driving")}
               />
             </View>
 
             <View style={extra.directionButton}>
               <AppButton
                 title="Walk"
-                onPress={() =>
-                  void openDirections('walking')
-                }
+                onPress={() => void openDirections("walking")}
               />
             </View>
           </View>
@@ -496,55 +461,40 @@ export default function ListingDetailsScreen() {
             />
 
             <Text style={extra.confirmationText}>
-              Last confirmed:{' '}
-              {formatDate(item.availabilityConfirmedAt)}
+              Last confirmed: {formatDate(item.availabilityConfirmedAt)}
             </Text>
           </View>
 
           {/* RENT AND DEPOSIT */}
           <View style={styles.priceBox}>
             <View style={extra.priceColumn}>
-              <Text style={extra.priceLabel}>
-                MONTHLY RENT
-              </Text>
+              <Text style={extra.priceLabel}>MONTHLY RENT</Text>
 
-              <Text style={styles.price}>
-                {formatCurrency(item.rent)}
-              </Text>
+              <Text style={styles.price}>{formatCurrency(item.rent)}</Text>
 
-              <Text style={styles.caption}>
-                Per month
-              </Text>
+              <Text style={styles.caption}>Per month</Text>
             </View>
 
             <View style={extra.priceDivider} />
 
             <View style={extra.priceColumn}>
-              <Text style={extra.priceLabel}>
-                SECURITY DEPOSIT
-              </Text>
+              <Text style={extra.priceLabel}>SECURITY DEPOSIT</Text>
 
-              <Text
-                style={[styles.price, extra.depositPrice]}
-              >
+              <Text style={[styles.price, extra.depositPrice]}>
                 {formatCurrency(item.deposit)}
               </Text>
 
-              <Text style={styles.caption}>
-                One-time payment
-              </Text>
+              <Text style={styles.caption}>One-time payment</Text>
             </View>
           </View>
 
           {/* ABOUT THIS PG */}
           <View style={extra.aboutCard}>
-            <Text style={styles.sectionTitle}>
-              About this PG
-            </Text>
+            <Text style={styles.sectionTitle}>About this PG</Text>
 
             <Text style={styles.description}>
               {item.description ||
-                'Contact the owner to learn more about this accommodation.'}
+                "Contact the owner to learn more about this accommodation."}
             </Text>
           </View>
 
@@ -553,9 +503,7 @@ export default function ListingDetailsScreen() {
 
           {/* AMENITIES */}
           <View style={extra.sectionHeadingRow}>
-            <Text style={styles.sectionTitle}>
-              Amenities
-            </Text>
+            <Text style={styles.sectionTitle}>Amenities</Text>
 
             {amenities.length > 0 && (
               <View style={extra.includedBadge}>
@@ -569,19 +517,12 @@ export default function ListingDetailsScreen() {
           {amenities.length > 0 ? (
             <View style={extra.amenitiesGrid}>
               {amenities.map((amenity, index) => (
-                <View
-                  key={`${amenity}-${index}`}
-                  style={extra.amenityCard}
-                >
+                <View key={`${amenity}-${index}`} style={extra.amenityCard}>
                   <View style={extra.amenityCheck}>
-                    <Text style={extra.amenityCheckText}>
-                      ✓
-                    </Text>
+                    <Text style={extra.amenityCheckText}>✓</Text>
                   </View>
 
-                  <Text style={extra.amenityText}>
-                    {amenity}
-                  </Text>
+                  <Text style={extra.amenityText}>{amenity}</Text>
                 </View>
               ))}
             </View>
@@ -594,23 +535,17 @@ export default function ListingDetailsScreen() {
           )}
 
           {/* ROOMS AND AVAILABILITY */}
-          <Text style={styles.sectionTitle}>
-            Rooms and availability
-          </Text>
+          <Text style={styles.sectionTitle}>Rooms and availability</Text>
 
           {item.rooms && item.rooms.length > 0 ? (
             <View style={extra.roomsCard}>
               {item.rooms.map((room, index) => {
                 const available = room.beds.filter(
-                  bed =>
-                    bed.status.toUpperCase() === 'AVAILABLE',
+                  (bed) => bed.status.toUpperCase() === "AVAILABLE",
                 ).length;
 
                 return (
-                  <View
-                    key={room.id}
-                    style={extra.roomSection}
-                  >
+                  <View key={room.id} style={extra.roomSection}>
                     <View style={extra.roomHeader}>
                       <View style={extra.roomTitleBlock}>
                         <Text style={extra.roomName}>
@@ -618,13 +553,11 @@ export default function ListingDetailsScreen() {
                         </Text>
 
                         <Text style={extra.roomDescription}>
-                          {room.roomType.replaceAll('_', ' ')}
+                          {room.roomType.replaceAll("_", " ")}
                         </Text>
                       </View>
 
-                      <View
-                        style={extra.roomAvailabilityBadge}
-                      >
+                      <View style={extra.roomAvailabilityBadge}>
                         <Text style={extra.roomAvailability}>
                           {available}/{room.capacity} available
                         </Text>
@@ -634,10 +567,9 @@ export default function ListingDetailsScreen() {
                     {/* INDIVIDUAL BEDS */}
                     {room.beds.length > 0 ? (
                       <View style={extra.bedChips}>
-                        {room.beds.map(bed => {
+                        {room.beds.map((bed) => {
                           const isAvailable =
-                            bed.status.toUpperCase() ===
-                            'AVAILABLE';
+                            bed.status.toUpperCase() === "AVAILABLE";
 
                           return (
                             <View
@@ -659,10 +591,8 @@ export default function ListingDetailsScreen() {
                               />
 
                               <Text style={extra.bedChipText}>
-                                {bed.bedNumber} ·{' '}
-                                {isAvailable
-                                  ? 'Available'
-                                  : 'Unavailable'}
+                                {bed.bedNumber} ·{" "}
+                                {isAvailable ? "Available" : "Unavailable"}
                               </Text>
                             </View>
                           );
@@ -676,14 +606,10 @@ export default function ListingDetailsScreen() {
 
                     <View style={extra.roomRentContainer}>
                       <Text style={extra.roomRent}>
-                        {formatCurrency(
-                          room.monthlyRent || item.rent,
-                        )}
+                        {formatCurrency(room.monthlyRent || item.rent)}
                       </Text>
 
-                      <Text style={extra.roomRentCaption}>
-                        / month
-                      </Text>
+                      <Text style={extra.roomRentCaption}>/ month</Text>
                     </View>
                   </View>
                 );
@@ -698,28 +624,16 @@ export default function ListingDetailsScreen() {
           )}
 
           {/* STAY DETAILS */}
-          <Text style={styles.sectionTitle}>
-            Stay details
-          </Text>
+          <Text style={styles.sectionTitle}>Stay details</Text>
 
           <View style={extra.detailsCard}>
-            <DetailRow
-              label="Sharing"
-              value={item.sharing}
-            />
+            <DetailRow label="Sharing" value={item.sharing} />
 
-            <DetailRow
-              label="Accommodation"
-              value={accommodationType}
-            />
+            <DetailRow label="Accommodation" value={accommodationType} />
 
             <DetailRow
               label="Preference"
-              value={
-                item.gender === 'Any'
-                  ? 'Any gender'
-                  : item.gender
-              }
+              value={item.gender === "Any" ? "Any gender" : item.gender}
             />
 
             <DetailRow
@@ -727,52 +641,37 @@ export default function ListingDetailsScreen() {
               value={String(item.availableBeds)}
             />
 
-            <DetailRow
-              label="Total beds"
-              value={String(item.totalBeds)}
-              last
-            />
+            <DetailRow label="Total beds" value={String(item.totalBeds)} last />
           </View>
 
           {/* SAFETY INFORMATION */}
           <View style={extra.safetyCard}>
             <View style={extra.safetyIcon}>
-              <ShieldCheck
-                size={23}
-                color="#6330AB"
-              />
+              <ShieldCheck size={23} color="#6330AB" />
             </View>
 
             <View style={extra.safetyText}>
-              <Text style={extra.safetyTitle}>
-                Stay safe with BedNear
-              </Text>
+              <Text style={extra.safetyTitle}>Stay safe with BedNear</Text>
 
               <Text style={extra.safetyDescription}>
-                Verify the address, rent, deposit and
-                availability before paying. Visit the property
-                before making a decision.
+                Verify the address, rent, deposit and availability before
+                paying. Visit the property before making a decision.
               </Text>
             </View>
           </View>
 
           {/* ENQUIRY ACTIONS */}
           <View style={extra.contactSection}>
-            <Text style={extra.contactTitle}>
-              Interested in this PG?
-            </Text>
+            <Text style={extra.contactTitle}>Interested in this PG?</Text>
 
             <Text style={extra.contactDescription}>
-              Connect with the owner, express your interest or
-              request a visit.
+              Connect with the owner, express your interest or request a visit.
             </Text>
 
             <View style={extra.actionButton}>
               <AppButton
                 title="I'm Interested"
-                onPress={() =>
-                  void submitListingAction('INTERESTED')
-                }
+                onPress={() => void submitListingAction("INTERESTED")}
               />
             </View>
 
@@ -789,23 +688,21 @@ export default function ListingDetailsScreen() {
                 <AppButton
                   title="Call owner"
                   variant="outline"
-                  onPress={() => void openContact('phone')}
+                  onPress={() => void openContact("phone")}
                 />
               </View>
 
               <View style={styles.flexButton}>
                 <AppButton
                   title="WhatsApp"
-                  onPress={() =>
-                    void openContact('whatsapp')
-                  }
+                  onPress={() => void openContact("whatsapp")}
                 />
               </View>
             </View>
 
             <Text style={extra.loginNote}>
-              Secure login is required to submit an enquiry
-              and view owner contact details.
+              Secure login is required to submit an enquiry and view owner
+              contact details.
             </Text>
           </View>
         </View>
@@ -817,7 +714,7 @@ export default function ListingDetailsScreen() {
         onClose={() => setInterestedModalVisible(false)}
         onViewEnquiries={() => {
           setInterestedModalVisible(false);
-          navigation.navigate('MainTabs', { screen: 'Enquiries' });
+          navigation.navigate("MainTabs", { screen: "Enquiries" });
         }}
       />
 
@@ -826,28 +723,19 @@ export default function ListingDetailsScreen() {
         visible={visitModalVisible}
         transparent
         animationType="slide"
-        onRequestClose={() =>
-          setVisitModalVisible(false)
-        }
+        onRequestClose={() => setVisitModalVisible(false)}
       >
         <View style={extra.modalOverlay}>
           <View style={extra.modalCard}>
             <View style={extra.modalHeader}>
               <View style={extra.modalTitleRow}>
-                <CalendarDays
-                  size={22}
-                  color={colors.primary}
-                />
+                <CalendarDays size={22} color={colors.primary} />
 
-                <Text style={extra.modalTitle}>
-                  Book a PG Visit
-                </Text>
+                <Text style={extra.modalTitle}>Book a PG Visit</Text>
               </View>
 
               <Pressable
-                onPress={() =>
-                  setVisitModalVisible(false)
-                }
+                onPress={() => setVisitModalVisible(false)}
                 style={extra.modalClose}
                 accessibilityRole="button"
                 accessibilityLabel="Close visit form"
@@ -857,13 +745,11 @@ export default function ListingDetailsScreen() {
             </View>
 
             <Text style={extra.modalDescription}>
-              Select your preferred date and time. The owner
-              will receive your visit request.
+              Select your preferred date and time. The owner will receive your
+              visit request.
             </Text>
 
-            <Text style={extra.inputLabel}>
-              Preferred date
-            </Text>
+            <Text style={extra.inputLabel}>Preferred date</Text>
 
             <TextInput
               value={visitDate}
@@ -875,13 +761,9 @@ export default function ListingDetailsScreen() {
               maxLength={10}
             />
 
-            <Text style={extra.inputHint}>
-              Example: 2026-11-10
-            </Text>
+            <Text style={extra.inputHint}>Example: 2026-11-10</Text>
 
-            <Text style={extra.inputLabel}>
-              Preferred time
-            </Text>
+            <Text style={extra.inputLabel}>Preferred time</Text>
 
             <TextInput
               value={visitTime}
@@ -893,18 +775,14 @@ export default function ListingDetailsScreen() {
               maxLength={5}
             />
 
-            <Text style={extra.inputHint}>
-              Example: 10:30 or 16:00
-            </Text>
+            <Text style={extra.inputHint}>Example: 10:30 or 16:00</Text>
 
             <View style={extra.modalButtons}>
               <View style={extra.modalButton}>
                 <AppButton
                   title="Cancel"
                   variant="outline"
-                  onPress={() =>
-                    setVisitModalVisible(false)
-                  }
+                  onPress={() => setVisitModalVisible(false)}
                 />
               </View>
 
@@ -934,12 +812,7 @@ function DetailRow({
   last?: boolean;
 }) {
   return (
-    <View
-      style={[
-        extra.detailRow,
-        last && extra.lastDetailRow,
-      ]}
-    >
+    <View style={[extra.detailRow, last && extra.lastDetailRow]}>
       <Text style={extra.detailLabel}>{label}</Text>
       <Text style={extra.detailValue}>{value}</Text>
     </View>
@@ -953,13 +826,13 @@ const extra = StyleSheet.create({
   },
 
   heroContainer: {
-    position: 'relative',
-    backgroundColor: '#EEE5F8',
+    position: "relative",
+    backgroundColor: "#EEE5F8",
   },
 
   emptyHero: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   emptyHeroText: {
@@ -968,10 +841,10 @@ const extra = StyleSheet.create({
   },
 
   topActions: {
-    position: 'absolute',
+    position: "absolute",
     right: 16,
     top: 16,
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
 
@@ -979,62 +852,62 @@ const extra = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
     elevation: 4,
-    shadowColor: '#000000',
+    shadowColor: "#000000",
     shadowOpacity: 0.12,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
 
   photoCounter: {
-    position: 'absolute',
+    position: "absolute",
     right: 16,
     bottom: 15,
-    backgroundColor: 'rgba(35, 25, 45, 0.78)',
+    backgroundColor: "rgba(35, 25, 45, 0.78)",
     borderRadius: 20,
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
 
   photoCounterText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 
   titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 9,
   },
 
   typeBadge: {
-    backgroundColor: '#EEE6FA',
+    backgroundColor: "#EEE6FA",
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
   },
 
   typeText: {
-    color: '#6330AB',
+    color: "#6330AB",
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 7,
     marginTop: 9,
   },
 
   directionsRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 11,
     marginTop: 17,
   },
@@ -1042,7 +915,7 @@ const extra = StyleSheet.create({
   directionButton: {
     flex: 1,
     borderRadius: 14,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
 
   availabilitySection: {
@@ -1050,7 +923,7 @@ const extra = StyleSheet.create({
   },
 
   confirmationText: {
-    color: '#89818F',
+    color: "#89818F",
     fontSize: 12,
     marginTop: 8,
   },
@@ -1060,42 +933,42 @@ const extra = StyleSheet.create({
   },
 
   priceLabel: {
-    color: '#928A99',
+    color: "#928A99",
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 0.7,
     marginBottom: 8,
   },
 
   depositPrice: {
-    color: '#302638',
+    color: "#302638",
   },
 
   priceDivider: {
     width: 1,
-    backgroundColor: '#EEE7F1',
+    backgroundColor: "#EEE7F1",
     marginVertical: 4,
   },
 
   aboutCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: 17,
     paddingHorizontal: 15,
     paddingBottom: 17,
     borderWidth: 1,
-    borderColor: '#EAE2F1',
+    borderColor: "#EAE2F1",
     marginTop: 25,
   },
 
   sectionHeadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginTop: 3,
   },
 
   includedBadge: {
-    backgroundColor: '#EEE7FA',
+    backgroundColor: "#EEE7FA",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 20,
@@ -1104,24 +977,24 @@ const extra = StyleSheet.create({
   },
 
   includedBadgeText: {
-    color: '#6330AB',
+    color: "#6330AB",
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   amenitiesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 10,
   },
 
   amenityCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: '#EAE2F1',
+    borderColor: "#EAE2F1",
     borderRadius: 13,
     paddingHorizontal: 11,
     paddingVertical: 11,
@@ -1131,47 +1004,47 @@ const extra = StyleSheet.create({
     width: 19,
     height: 19,
     borderRadius: 10,
-    backgroundColor: '#EEE7FA',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#EEE7FA",
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   amenityCheckText: {
-    color: '#6330AB',
+    color: "#6330AB",
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: "900",
   },
 
   amenityText: {
-    color: '#34283E',
+    color: "#34283E",
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 
   emptyInfoCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     padding: 15,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#EAE2F1',
+    borderColor: "#EAE2F1",
     marginTop: 5,
   },
 
   emptyInfoText: {
-    color: '#77717E',
+    color: "#77717E",
     fontSize: 13,
     lineHeight: 20,
   },
 
   roomsCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#EAE2F1',
+    borderColor: "#EAE2F1",
     paddingHorizontal: 15,
     marginTop: 5,
     elevation: 2,
-    shadowColor: '#000000',
+    shadowColor: "#000000",
     shadowOpacity: 0.04,
     shadowRadius: 7,
     shadowOffset: { width: 0, height: 2 },
@@ -1180,13 +1053,13 @@ const extra = StyleSheet.create({
   roomSection: {
     paddingVertical: 17,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#EAE2F1',
+    borderBottomColor: "#EAE2F1",
   },
 
   roomHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     gap: 10,
   },
 
@@ -1195,41 +1068,41 @@ const extra = StyleSheet.create({
   },
 
   roomName: {
-    color: '#292230',
+    color: "#292230",
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   roomDescription: {
-    color: '#89818F',
+    color: "#89818F",
     fontSize: 12,
     marginTop: 6,
-    textTransform: 'capitalize',
+    textTransform: "capitalize",
   },
 
   roomAvailabilityBadge: {
-    backgroundColor: '#E5F7EB',
+    backgroundColor: "#E5F7EB",
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 9,
   },
 
   roomAvailability: {
-    color: '#16834A',
+    color: "#16834A",
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   bedChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
     marginTop: 14,
   },
 
   bedChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 7,
     borderRadius: 10,
     paddingHorizontal: 10,
@@ -1237,11 +1110,11 @@ const extra = StyleSheet.create({
   },
 
   availableBed: {
-    backgroundColor: '#E1F7E9',
+    backgroundColor: "#E1F7E9",
   },
 
   unavailableBed: {
-    backgroundColor: '#F0EDF2',
+    backgroundColor: "#F0EDF2",
   },
 
   bedStatusDot: {
@@ -1251,54 +1124,54 @@ const extra = StyleSheet.create({
   },
 
   availableDot: {
-    backgroundColor: '#16A34A',
+    backgroundColor: "#16A34A",
   },
 
   unavailableDot: {
-    backgroundColor: '#9A929F',
+    backgroundColor: "#9A929F",
   },
 
   bedChipText: {
-    color: '#342B3B',
+    color: "#342B3B",
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 
   roomRentContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+    flexDirection: "row",
+    alignItems: "baseline",
     marginTop: 14,
   },
 
   roomRent: {
-    color: '#6330AB',
+    color: "#6330AB",
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: "900",
   },
 
   roomRentCaption: {
-    color: '#89818F',
+    color: "#89818F",
     fontSize: 11,
     marginLeft: 4,
   },
 
   detailsCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#EAE2F1',
+    borderColor: "#EAE2F1",
     paddingHorizontal: 15,
     marginTop: 5,
   },
 
   detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     gap: 12,
     paddingVertical: 15,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#EAE2F1',
+    borderBottomColor: "#EAE2F1",
   },
 
   lastDetailRow: {
@@ -1306,23 +1179,23 @@ const extra = StyleSheet.create({
   },
 
   detailLabel: {
-    color: '#89818F',
+    color: "#89818F",
     fontSize: 13,
   },
 
   detailValue: {
-    color: '#302638',
+    color: "#302638",
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: "800",
     flexShrink: 1,
-    textAlign: 'right',
+    textAlign: "right",
   },
 
   safetyCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: 13,
-    backgroundColor: '#EEE8FA',
+    backgroundColor: "#EEE8FA",
     borderRadius: 17,
     padding: 16,
     marginTop: 23,
@@ -1331,10 +1204,10 @@ const extra = StyleSheet.create({
   safetyIcon: {
     width: 42,
     height: 42,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   safetyText: {
@@ -1342,35 +1215,35 @@ const extra = StyleSheet.create({
   },
 
   safetyTitle: {
-    color: '#5F2BA7',
+    color: "#5F2BA7",
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   safetyDescription: {
-    color: '#5F5669',
+    color: "#5F5669",
     fontSize: 12,
     lineHeight: 19,
     marginTop: 6,
   },
 
   contactSection: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#EAE2F1',
+    borderColor: "#EAE2F1",
     padding: 16,
     marginTop: 23,
   },
 
   contactTitle: {
-    color: '#292230',
+    color: "#292230",
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   contactDescription: {
-    color: '#89818F',
+    color: "#89818F",
     fontSize: 12,
     lineHeight: 19,
     marginTop: 6,
@@ -1381,9 +1254,9 @@ const extra = StyleSheet.create({
   },
 
   loginNote: {
-    color: '#89818F',
+    color: "#89818F",
     fontSize: 11,
-    textAlign: 'center',
+    textAlign: "center",
     marginTop: 13,
     marginBottom: 3,
     lineHeight: 17,
@@ -1392,46 +1265,46 @@ const extra = StyleSheet.create({
   // Visit modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(25, 18, 32, 0.5)',
-    justifyContent: 'center',
+    backgroundColor: "rgba(25, 18, 32, 0.5)",
+    justifyContent: "center",
     padding: 20,
   },
 
   modalCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: 22,
     padding: 20,
   },
 
   modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
 
   modalTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 9,
   },
 
   modalTitle: {
-    color: '#292230',
+    color: "#292230",
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   modalClose: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F3EFF6',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#F3EFF6",
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   modalDescription: {
-    color: '#77717E',
+    color: "#77717E",
     fontSize: 13,
     lineHeight: 20,
     marginTop: 12,
@@ -1439,32 +1312,32 @@ const extra = StyleSheet.create({
   },
 
   inputLabel: {
-    color: '#34283E',
+    color: "#34283E",
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 8,
     marginTop: 10,
   },
 
   visitInput: {
     borderWidth: 1,
-    borderColor: '#DED5E7',
+    borderColor: "#DED5E7",
     borderRadius: 12,
     paddingHorizontal: 13,
     paddingVertical: 13,
-    color: '#292230',
+    color: "#292230",
     fontSize: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
 
   inputHint: {
-    color: '#89818F',
+    color: "#89818F",
     fontSize: 11,
     marginTop: 5,
   },
 
   modalButtons: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
     marginTop: 22,
   },

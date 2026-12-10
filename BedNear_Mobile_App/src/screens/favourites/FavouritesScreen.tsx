@@ -161,6 +161,7 @@ export default function FavouritesScreen() {
                 onPress={() =>
                   navigation.navigate('ListingDetails', {
                     listingId: item.id,
+                    
                   })
                 }
               />

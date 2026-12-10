@@ -522,6 +522,7 @@ export default function SearchScreen() {
               onPress={() =>
                 navigation.navigate('ListingDetails', {
                   listingId: item.id,
+                  
                 })
               }
             />
