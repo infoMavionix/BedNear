@@ -48,8 +48,7 @@ if (!process.env.JWT_SECRET) {
 const allowedOrigins = (
   process.env.CLIENT_ORIGINS ||
   process.env.CLIENT_ORIGIN ||
-  "http://localhost:5173" ||
-  "https://bed-near-8fn2.vercel.app/"
+  "http://localhost:5173,https://bed-near.vercel.app,https://bed-near-8fn2.vercel.app"
 )
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
@@ -126,7 +125,12 @@ function mapPublicListing(listing: any, req: Request) {
     id: image.id,
     altText: image.altText,
     isCover: image.isCover,
-    url: `${req.protocol}://${req.get("host")}/api/v1/public/listings/${listing.id}/images/${image.id}/file`,
+    url:
+      image.storageType === "CLOUDINARY" &&
+      typeof image.url === "string" &&
+      image.url.startsWith("https://res.cloudinary.com/")
+        ? image.url
+        : `${req.protocol}://${req.get("host")}/api/v1/public/listings/${listing.id}/images/${image.id}/file`,
   }));
 
   const videos = (listing.videos ?? []).map((video: any) => ({
@@ -250,16 +254,19 @@ app.get(
 
         // Public PG photos only
         images: {
-          select: {
-            id: true,
-            altText: true,
-            sortOrder: true,
-            isCover: true,
-          },
-          orderBy: {
-            sortOrder: "asc",
-          },
-        },
+  select: {
+    id: true,
+    altText: true,
+    sortOrder: true,
+    isCover: true,
+    storageType: true,
+    url: true,
+  },
+  orderBy: {
+    sortOrder: "asc",
+  },
+},
+
         // Active PG tour videos only
 videos: {
   where: {
@@ -342,6 +349,9 @@ app.get(
       },
       select: {
         storageKey: true,
+        storageType: true,
+        publicId: true,
+        url: true,
         mimeType: true,
       },
     });
@@ -352,6 +362,25 @@ app.get(
       });
     }
 
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+
+    // New Cloudinary photos
+    if (image.storageType === "CLOUDINARY") {
+      if (
+        !image.publicId ||
+        !image.url ||
+        !image.url.startsWith("https://res.cloudinary.com/")
+      ) {
+        return res.status(404).json({
+          message: "Cloudinary photo is unavailable.",
+        });
+      }
+
+      return res.redirect(302, image.url);
+    }
+
+    // Legacy local photos
     const filePath = getStoredFilePath(image.storageKey);
 
     if (!fs.existsSync(filePath)) {
@@ -366,13 +395,10 @@ app.get(
     );
 
     res.setHeader("Content-Disposition", "inline");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Cache-Control", "public, max-age=3600");
 
     return res.sendFile(filePath);
   })
 );
-
 // --------------------------------------------------
 // Public details for a single published PG
 // --------------------------------------------------
@@ -415,16 +441,18 @@ app.get(
         },
 
         images: {
-          select: {
-            id: true,
-            altText: true,
-            sortOrder: true,
-            isCover: true,
-          },
-          orderBy: {
-            sortOrder: "asc",
-          },
-        },
+  select: {
+    id: true,
+    altText: true,
+    sortOrder: true,
+    isCover: true,
+    storageType: true,
+    url: true,
+  },
+  orderBy: {
+    sortOrder: "asc",
+  },
+},
 
         // Active PG tour videos only
 videos: {
