@@ -1,0 +1,30 @@
+
+import 'dotenv/config';
+
+const config = {
+  name: 'BedNear',
+  slug: 'bednear',
+  version: '1.0.0',
+  orientation: 'portrait',
+  userInterfaceStyle: 'light',
+  scheme: 'bednear',
+  icon: './src/assets/icon.png',
+
+  android: {
+    package: 'com.bednear.app',
+    googleServicesFile: './google-services.json',
+    softwareKeyboardLayoutMode: 'resize',
+    usesCleartextTraffic: true,
+    config: {
+      googleMaps: {
+        apiKey: process.env.GOOGLE_MAPS_API_KEY,
+      },
+    },
+  },
+};
+
+if (!config.android.config.googleMaps.apiKey) {
+  throw new Error('Google Maps API key is missing');
+}
+
+export default config;

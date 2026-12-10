@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "BedNear",
@@ -14,6 +15,11 @@
     "android": {
       "package": "com.bednear.app",
       "googleServicesFile": "./google-services.json",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyDSyWjg01RQ3y3_teTJITAWXBwkGLYu0MQ"
+        }
+      },
       "softwareKeyboardLayoutMode": "resize",
       "usesCleartextTraffic": true,
       "adaptiveIcon": {

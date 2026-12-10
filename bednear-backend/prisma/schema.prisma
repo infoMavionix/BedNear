@@ -270,6 +270,8 @@ model ListingImage {
   altText      String?
   sortOrder    Int     @default(0)
   isCover      Boolean @default(false)
+  publicId     String? @unique
+  storageType  String  @default("LOCAL")
 
   listingId String
   listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
@@ -492,15 +494,17 @@ model Payment {
 // ===============================
 
 model VerificationDocument {
-  id           String                   @id @default(cuid())
-  type         VerificationDocumentType
-  status       VerificationStatus       @default(PENDING)
-  originalName String
-  storageKey   String                   @unique
-  mimeType     String
-  fileSize     Int
-  reviewNote   String?
-  reviewedAt   DateTime?
+  id                 String                   @id @default(cuid())
+  type               VerificationDocumentType
+  status             VerificationStatus       @default(PENDING)
+  originalName       String
+  storageKey         String                   @unique
+  mimeType           String
+  fileSize           Int
+  reviewNote         String?
+  reviewedAt         DateTime?
+  cloudinaryPublicId String?                  @unique
+  storageType        String                   @default("LOCAL")
 
   ownerId String
   owner   User   @relation("OwnerVerificationDocuments", fields: [ownerId], references: [id], onDelete: Cascade)

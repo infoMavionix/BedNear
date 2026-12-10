@@ -1,41 +1,11 @@
 import multer from "multer";
-import path from "path";
-import { randomUUID } from "crypto";
 
-import {
-  PRIVATE_UPLOAD_DIR,
-  ensurePrivateUploadDirectory,
-} from "../config/storage";
-
-const allowedMimeTypes: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-  "application/pdf": ".pdf",
+const allowedMimeTypes: Record<string, boolean> = {
+  "image/jpeg": true,
+  "image/png": true,
+  "image/webp": true,
+  "application/pdf": true,
 };
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, callback) => {
-    try {
-      ensurePrivateUploadDirectory();
-      callback(null, PRIVATE_UPLOAD_DIR);
-    } catch (error) {
-      callback(error as Error, "");
-    }
-  },
-
-  filename: (_req, file, callback) => {
-    const extension = allowedMimeTypes[file.mimetype];
-
-    if (!extension) {
-      callback(new Error("Unsupported file type."), "");
-      return;
-    }
-
-    // Never use the original filename as a disk filename.
-    callback(null, `${randomUUID()}${extension}`);
-  },
-});
 
 const fileFilter: multer.Options["fileFilter"] = (
   _req,
@@ -55,22 +25,16 @@ const fileFilter: multer.Options["fileFilter"] = (
 };
 
 export const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   fileFilter,
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10 MB
+    fileSize: 10 * 1024 * 1024,
     files: 10,
   },
 });
 
-/**
- * Use for a single uploaded file.
- * Expected multipart field name: file
- */
+// Multipart field name: file
 export const uploadSingleFile = upload.single("file");
 
-/**
- * Use for multiple PG property photos.
- * Expected multipart field name: photos
- */
+// Multipart field name: photos
 export const uploadPropertyPhotos = upload.array("photos", 10);

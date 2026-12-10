@@ -4,7 +4,7 @@ export const APP_NAME = "BedNear";
 // Backend API URL
 export const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_BASE_URL ||
-  "http://192.168.1.4:8080/api/v1"
+  "https://bed-near.vercel.app/api/v1"
   
 ).replace(/\/+$/, "");
 

@@ -1,27 +1,34 @@
 
 import { Request } from "express";
 import { z } from "zod";
-import fs from "fs";
+import path from "path";
 
 import { prisma } from "../config/prisma";
 import { asyncHandler } from "../utils/async-handler";
-import { getStoredFilePath } from "../config/storage";
+import { getPrivateDocumentUrl } from "../config/cloudinary";
 
 type AuthenticatedRequest = Request & {
   userId?: string;
 };
 
+// ======================================================
+// GET ADMIN VERIFICATION DOCUMENT
 // GET /api/v1/admin/documents/:documentId/file
-// Only authenticated admins can retrieve verification documents.
+// Admin-only private document retrieval
+// ======================================================
+
 export const getAdminVerificationDocument = asyncHandler(
   async (req, res) => {
     const documentId = z.string().min(1).parse(req.params.documentId);
 
     const document = await prisma.verificationDocument.findUnique({
-      where: { id: documentId },
+      where: {
+        id: documentId,
+      },
       select: {
         id: true,
-        storageKey: true,
+        cloudinaryPublicId: true,
+        storageType: true,
         originalName: true,
         mimeType: true,
       },
@@ -46,26 +53,40 @@ export const getAdminVerificationDocument = asyncHandler(
       });
     }
 
-    const filePath = getStoredFilePath(document.storageKey);
-
-    if (!fs.existsSync(filePath)) {
+    if (
+      document.storageType !== "CLOUDINARY" ||
+      !document.cloudinaryPublicId
+    ) {
       return res.status(404).json({
-        message: "The stored document file could not be found.",
+        message: "Document is not available in cloud storage.",
       });
     }
 
-    res.setHeader("Content-Type", document.mimeType);
-    res.setHeader(
-      "Content-Disposition",
-      `inline; filename="${encodeURIComponent(document.originalName)}"`
-    );
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Cache-Control", "private, no-store");
+    const extension = path
+      .extname(document.originalName)
+      .replace(".", "")
+      .toLowerCase();
 
-    return res.sendFile(filePath);
+    if (!["pdf", "jpg", "jpeg", "png", "webp"].includes(extension)) {
+      return res.status(415).json({
+        message: "Unsupported document extension.",
+      });
+    }
+
+    const signedUrl = getPrivateDocumentUrl(
+      document.cloudinaryPublicId,
+      extension
+    );
+
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+
+    return res.redirect(302, signedUrl);
   }
 );
 
+// ======================================================
+// REVIEW VERIFICATION DOCUMENT
 // PATCH /api/v1/admin/documents/:documentId/review
 //
 // Body:
@@ -73,11 +94,16 @@ export const getAdminVerificationDocument = asyncHandler(
 //
 // or
 //
-// { "status": "REJECTED", "reviewNote": "Document is unclear..." }
+// {
+//   "status": "REJECTED",
+//   "reviewNote": "Document is unclear"
+// }
 //
 // Supports:
 // 1. Owner registration documents (listingId = null)
 // 2. PG listing verification documents (listingId != null)
+// ======================================================
+
 export const reviewVerificationDocument = asyncHandler(
   async (req, res) => {
     const documentId = z.string().min(1).parse(req.params.documentId);
@@ -88,7 +114,10 @@ export const reviewVerificationDocument = asyncHandler(
         reviewNote: z.string().trim().max(1000).optional(),
       })
       .superRefine((data, context) => {
-        if (data.status === "REJECTED" && !data.reviewNote?.trim()) {
+        if (
+          data.status === "REJECTED" &&
+          !data.reviewNote?.trim()
+        ) {
           context.addIssue({
             code: "custom",
             path: ["reviewNote"],
@@ -108,7 +137,9 @@ export const reviewVerificationDocument = asyncHandler(
     }
 
     const existing = await prisma.verificationDocument.findUnique({
-      where: { id: documentId },
+      where: {
+        id: documentId,
+      },
       select: {
         id: true,
         ownerId: true,
@@ -130,9 +161,9 @@ export const reviewVerificationDocument = asyncHandler(
       });
     }
 
-    // ------------------------------------------
+    // ==================================================
     // CASE 1: OWNER REGISTRATION DOCUMENT
-    // ------------------------------------------
+    // ==================================================
 
     if (!existing.listingId) {
       const allowedOwnerDocumentTypes = [
@@ -147,9 +178,11 @@ export const reviewVerificationDocument = asyncHandler(
       }
 
       const result = await prisma.$transaction(async (tx) => {
-        // Update the reviewed document.
+        // Update reviewed document
         const document = await tx.verificationDocument.update({
-          where: { id: documentId },
+          where: {
+            id: documentId,
+          },
           data: {
             status,
             reviewNote:
@@ -170,10 +203,12 @@ export const reviewVerificationDocument = asyncHandler(
           },
         });
 
+        // Rejected registration document blocks owner
         if (status === "REJECTED") {
-          // A rejected registration document blocks the owner.
           const owner = await tx.user.update({
-            where: { id: existing.ownerId },
+            where: {
+              id: existing.ownerId,
+            },
             data: {
               isVerified: false,
               verificationStatus: "REJECTED",
@@ -194,7 +229,7 @@ export const reviewVerificationDocument = asyncHandler(
           };
         }
 
-        // Check both mandatory owner registration documents.
+        // Check both mandatory owner registration documents
         const ownerDocuments =
           await tx.verificationDocument.findMany({
             where: {
@@ -226,7 +261,9 @@ export const reviewVerificationDocument = asyncHandler(
           identityVerified && licenseVerified;
 
         const owner = await tx.user.update({
-          where: { id: existing.ownerId },
+          where: {
+            id: existing.ownerId,
+          },
           data: allDocumentsVerified
             ? {
                 isVerified: true,
@@ -261,9 +298,9 @@ export const reviewVerificationDocument = asyncHandler(
       });
     }
 
-    // ------------------------------------------
+    // ==================================================
     // CASE 2: PG LISTING DOCUMENT
-    // ------------------------------------------
+    // ==================================================
 
     if (!existing.listing) {
       return res.status(404).json({
@@ -279,7 +316,9 @@ export const reviewVerificationDocument = asyncHandler(
     }
 
     const document = await prisma.verificationDocument.update({
-      where: { id: documentId },
+      where: {
+        id: documentId,
+      },
       data: {
         status,
         reviewNote:
@@ -310,8 +349,12 @@ export const reviewVerificationDocument = asyncHandler(
   }
 );
 
+// ======================================================
+// GET ADMIN LISTING IMAGE
 // GET /api/v1/admin/listings/:listingId/images/:storageKey/file
-// Only authenticated admins can retrieve photos of pending PG listings.
+// Admin-only access to pending PG listing photos
+// ======================================================
+
 export const getAdminListingImageFile = asyncHandler(
   async (req, res) => {
     const listingId = z.string().min(1).parse(req.params.listingId);
@@ -327,15 +370,16 @@ export const getAdminListingImageFile = asyncHandler(
       },
       select: {
         id: true,
-        storageKey: true,
+        publicId: true,
+        storageType: true,
+        url: true,
         mimeType: true,
-        originalName: true,
       },
     });
 
     if (!image) {
       return res.status(404).json({
-        message: "Listing image not found.",
+        message: "Pending listing image not found.",
       });
     }
 
@@ -345,25 +389,28 @@ export const getAdminListingImageFile = asyncHandler(
       "image/webp",
     ];
 
-    if (!image.mimeType || !allowedMimeTypes.includes(image.mimeType)) {
+    if (
+      !image.mimeType ||
+      !allowedMimeTypes.includes(image.mimeType)
+    ) {
       return res.status(415).json({
         message: "Unsupported image format.",
       });
     }
 
-    const filePath = getStoredFilePath(image.storageKey);
-
-    if (!fs.existsSync(filePath)) {
+    if (
+      image.storageType !== "CLOUDINARY" ||
+      !image.publicId ||
+      !image.url.startsWith("https://")
+    ) {
       return res.status(404).json({
-        message: "The stored listing image could not be found.",
+        message: "Image is not available in Cloudinary storage.",
       });
     }
 
-    res.setHeader("Content-Type", image.mimeType);
-    res.setHeader("Content-Disposition", "inline");
-    res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
 
-    return res.sendFile(filePath);
+    return res.redirect(302, image.url);
   }
 );
